@@ -1,0 +1,22 @@
+# collinSkill — 全局 AI 指令
+
+这是 collinSkill 仓库的全局 AI 指令文件，同时被 Claude Code（CLAUDE.md）和 Codex CLI（AGENTS.md）引用。
+
+## 已安装 Skills
+
+在以下场景主动调用对应 skill：
+
+- **`/note`** — 用户要写笔记、记录想法、整理知识点时
+- **`/note-review`** — 用户要整理 Obsidian inbox 或清理未归档笔记时
+- **`/prd-analyze`** — 用户给出 PRD 文档、需求描述需要技术分析时
+- **`/tech-doc`** — 用户要撰写技术方案、设计文档时
+- **`/worklog`** — 用户要记录今日工作、汇报进展时
+- **`/weekly`** — 用户要生成周报时
+- **`/standup`** — 用户要准备站会发言时
+
+## 通用约定
+
+- 笔记和文档输出默认使用 Obsidian 兼容的 Markdown（支持 `[[wikilink]]`、frontmatter）
+- 文档文件名使用 kebab-case 或 `YYYY-MM-DD` 格式
+- 除非明确要求，不主动修改现有文件
+- 代码和路径使用 `code block` 展示
