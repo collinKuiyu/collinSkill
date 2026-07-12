@@ -1,0 +1,164 @@
+---
+name: codebase-onboarding
+description: 分析陌生代码库，生成结构化 onboarding 指南（架构图、关键入口、约定规范、starter CLAUDE.md）。入职新项目、首次在已有仓库配置 Claude Code、或用户说「帮我了解这个代码库」时触发。
+trigger: /codebase-onboarding
+metadata:
+  origin: ECC
+  upstream: https://github.com/affaan-m/everything-claude-code
+---
+
+# /codebase-onboarding — 代码库快速上手
+
+系统性分析陌生代码库，输出结构化 onboarding 指南。不读每一个文件，而是通过侦察 + 架构映射快速定位关键路径。
+
+## 触发时机
+
+- 第一次在项目中使用 Claude Code
+- 加入新团队或新仓库
+- 用户说「帮我了解这个代码库」「给我讲讲这个项目」
+- 用户要求生成 CLAUDE.md
+- 用户说「onboard 我」「走我过一遍这个 repo」
+
+## 执行流程
+
+### Phase 1 — 侦察（并行执行，不读全文）
+
+使用 Glob 和 Grep，**不** 对每个文件执行 Read。并行检查 6 项：
+
+**1. 包管理文件检测**
+```
+package.json, go.mod, Cargo.toml, pyproject.toml, pom.xml,
+build.gradle, Gemfile, composer.json, mix.exs, pubspec.yaml
+```
+
+**2. 框架指纹识别**
+```
+next.config.*, nuxt.config.*, angular.json, vite.config.*,
+django settings, flask app factory, fastapi main,
+rails config, spring boot main
+```
+
+**3. 入口文件定位**
+```
+main.*, index.*, app.*, server.*, cmd/, src/main/
+```
+
+**4. 目录结构快照**（只看前 2 层，忽略噪音）
+
+忽略：`node_modules/`, `vendor/`, `.git/`, `dist/`, `build/`, `__pycache__/`, `.next/`
+
+**5. 配置与工具链检测**
+```
+.eslintrc*, .prettierrc*, tsconfig.json, Makefile, Dockerfile,
+docker-compose*, .github/workflows/, .env.example, CI configs
+```
+
+**6. 测试结构检测**
+```
+tests/, test/, __tests__/, *_test.go, *.spec.ts, *.test.js,
+pytest.ini, jest.config.*, vitest.config.*
+```
+
+### Phase 2 — 架构映射
+
+从侦察数据中识别：
+
+**技术栈**
+- 语言和版本约束
+- 框架和主要依赖库
+- 数据库和 ORM
+- 构建工具和打包器
+- CI/CD 平台
+
+**架构模式**
+- 单体 / 单仓多包 / 微服务 / Serverless
+- 前后端分离 or 全栈
+- API 风格：REST / GraphQL / gRPC / tRPC
+
+**关键目录映射**
+顶层目录与其用途的对应关系。
+
+**数据流追踪**
+追踪一次请求从入口到响应的完整路径：
+- 请求从哪里进入？（路由、handler、controller）
+- 如何校验？（middleware、schema、guard）
+- 业务逻辑在哪里？（service、model、use case）
+- 如何到达数据库？（ORM、原生查询、repository）
+
+### Phase 3 — 约定检测
+
+识别代码库中已有的规范：
+
+**命名约定**
+- 文件命名：kebab-case / camelCase / PascalCase / snake_case
+- 组件/类命名规律
+- 测试文件命名：`*.test.ts` / `*.spec.ts` / `*_test.go`
+
+**代码模式**
+- 错误处理风格：try/catch / Result 类型 / 错误码
+- 依赖注入 or 直接导入
+- 状态管理方式
+- 异步模式：callback / promise / async-await / channel
+
+**Git 约定**
+- 分支命名（从最近分支推断）
+- Commit message 风格（从最近提交推断）
+- PR 工作流（squash / merge / rebase）
+
+若 git 历史不足或仓库为空，跳过此节并标注「Git 历史不足，无法推断」。
+
+### Phase 4 — 生成 Onboarding Artifacts
+
+生成两份产物：
+
+#### 产物 1：Onboarding 指南
+
+包含以下章节的 Markdown 文档（目标：2 分钟内可浏览完）：
+
+- **概览**（2-3 句话）
+- **技术栈**（表格：层级 / 技术 / 版本）
+- **架构说明**
+- **关键入口**
+- **目录结构**
+- **请求生命周期**
+- **约定规范**
+- **常用命令**（dev / test / lint / build）
+- **快速索引**（「想找 xxx，看 yyy 目录/文件」）
+
+#### 产物 2：Starter CLAUDE.md
+
+基于检测到的约定生成项目专属 CLAUDE.md。
+
+若项目已有 CLAUDE.md，**先读取再增强**，保留已有的项目专属指令，明确标注新增和修改的内容。
+
+章节：Tech Stack / Code Style / Testing / Build & Run / Project Structure / Conventions
+
+**长度限制：不超过 100 行。**
+
+## 最佳实践
+
+1. **不读全量文件** — 侦察阶段只用 Glob 和 Grep，只对有歧义的信号用 Read 做精准读取
+2. **信任代码而非配置** — 若框架从 config 检测到但代码中用的是另一套，以代码为准
+3. **不覆盖已有 CLAUDE.md** — 已有时只做增强，标注新旧内容
+4. **保持简洁** — 指南要可扫读，细节属于代码本身
+5. **标注不确定项** — 无法确定的约定直接说「未检测到明确约定」，不猜测
+
+## 反模式
+
+- 生成超过 100 行的 CLAUDE.md
+- 列出所有依赖（只列影响编码方式的核心依赖）
+- 描述显而易见的目录名称
+- 抄写 README
+
+## 示例
+
+```
+用户：帮我了解这个项目
+→ 执行完整 4 阶段流程 → 输出 Onboarding 指南 + Starter CLAUDE.md
+
+用户：给这个项目生成一个 CLAUDE.md
+→ Phase 1-3，只生成 CLAUDE.md
+
+用户：更新项目的 CLAUDE.md
+→ 先读取已有 CLAUDE.md → Phase 1-3 → 合并新发现
+```

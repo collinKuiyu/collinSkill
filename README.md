@@ -10,32 +10,20 @@
 | `note-review` | `/note-review` | 周期性笔记扫描与归档建议 |
 | `prd-analyze` | `/prd-analyze` | PRD 解读，输出面向开发的技术摘要 |
 | `tech-doc` | `/tech-doc` | 技术方案文档撰写 |
-| `worklog` | `/worklog` | 每日工作记录（git + 飞书 + 手动三路来源） |
+| `codebase-onboarding` | `/codebase-onboarding` | 分析陌生代码库，生成架构指南 + CLAUDE.md |
+| `worklog` | `/worklog` | 每日工作记录（自动采集 git + 飞书 + 手动） |
 | `lark-worklog` | `/lark-worklog` | 从飞书日历/任务拉取工作数据 |
-| `weekly` | `/weekly` | 汇总 worklog + git + 飞书，生成周报 |
-| `standup` | `/standup` | 生成 3 句话站会稿 |
+| `weekly` | `/weekly` | 周报生成（自动三路数据源：worklog + git + 飞书） |
+| `standup` | `/standup` | 站会稿（自动读取昨日 worklog + 飞书日历） |
 
 ## 推荐配合使用（不内置，单独安装）
 
-### codebase-onboarding（入职新项目必备）
-
-来自 [affaan-m/everything-claude-code](https://github.com/affaan-m/everything-claude-code)（182k+ stars），功能：不读每个文件，先扫描 manifest/README，定位入口点，追核心调用链，生成架构摘要 + 建议 CLAUDE.md。
-
-```bash
-# 单独安装
-git clone https://github.com/affaan-m/everything-claude-code.git /tmp/ecc
-cp -r /tmp/ecc/skills/codebase-onboarding ~/.claude/skills/
-```
-
-触发：`/codebase-onboarding`（在新项目根目录执行）
-
 ### lark-cli（飞书数据来源依赖）
 
-`/worklog --from-lark` 和 `/lark-worklog` 依赖官方 lark-cli：
+`/worklog`、`/standup`、`/weekly` 的飞书数据来源依赖官方 lark-cli，任何一路失败会静默跳过，不影响主流程：
 
 ```bash
-# 参考官方安装指引
-# https://github.com/larksuite/cli
+# 参考官方安装指引：https://github.com/larksuite/cli
 lark-cli auth login  # 安装后登录一次
 ```
 
@@ -68,14 +56,15 @@ collinSkill/
 ├── install.sh
 ├── AGENTS.md
 └── skills/
-    ├── note/               # Obsidian 笔记（PARA + frontmatter）
-    ├── note-review/        # 周期性笔记整理
-    ├── prd-analyze/        # PRD 技术解读
-    ├── tech-doc/           # 技术方案文档
-    ├── worklog/            # 每日工作记录（git + 飞书 + 手动）
-    ├── lark-worklog/       # 飞书数据拉取层
-    ├── weekly/             # 周报生成（三路数据源）
-    └── standup/            # 站会稿
+    ├── note/                   # Obsidian 笔记（PARA + frontmatter）
+    ├── note-review/            # 周期性笔记整理
+    ├── prd-analyze/            # PRD 技术解读
+    ├── tech-doc/               # 技术方案文档
+    ├── codebase-onboarding/    # 陌生代码库快速上手（基于 ECC）
+    ├── worklog/                # 每日工作记录（自动三路采集）
+    ├── lark-worklog/           # 飞书数据拉取层
+    ├── weekly/                 # 周报生成（自动三路数据源）
+    └── standup/                # 站会稿（自动读取昨日数据）
 ```
 
 ## 配置
