@@ -10,9 +10,34 @@
 | `note-review` | `/note-review` | 周期性笔记扫描与归档建议 |
 | `prd-analyze` | `/prd-analyze` | PRD 解读，输出面向开发的技术摘要 |
 | `tech-doc` | `/tech-doc` | 技术方案文档撰写 |
-| `worklog` | `/worklog` | 每日工作记录，归档到 Obsidian Daily Notes |
-| `weekly` | `/weekly` | 读取本周 worklog，生成周报 |
+| `worklog` | `/worklog` | 每日工作记录（git + 飞书 + 手动三路来源） |
+| `lark-worklog` | `/lark-worklog` | 从飞书日历/任务拉取工作数据 |
+| `weekly` | `/weekly` | 汇总 worklog + git + 飞书，生成周报 |
 | `standup` | `/standup` | 生成 3 句话站会稿 |
+
+## 推荐配合使用（不内置，单独安装）
+
+### codebase-onboarding（入职新项目必备）
+
+来自 [affaan-m/everything-claude-code](https://github.com/affaan-m/everything-claude-code)（182k+ stars），功能：不读每个文件，先扫描 manifest/README，定位入口点，追核心调用链，生成架构摘要 + 建议 CLAUDE.md。
+
+```bash
+# 单独安装
+git clone https://github.com/affaan-m/everything-claude-code.git /tmp/ecc
+cp -r /tmp/ecc/skills/codebase-onboarding ~/.claude/skills/
+```
+
+触发：`/codebase-onboarding`（在新项目根目录执行）
+
+### lark-cli（飞书数据来源依赖）
+
+`/worklog --from-lark` 和 `/lark-worklog` 依赖官方 lark-cli：
+
+```bash
+# 参考官方安装指引
+# https://github.com/larksuite/cli
+lark-cli auth login  # 安装后登录一次
+```
 
 ## 快速安装
 
@@ -32,7 +57,7 @@ cd ~/collinSkill
 ```bash
 cd ~/collinSkill
 git pull
-./install.sh   # 符号链接会自动更新，无需重新执行
+# 符号链接已是最新，无需重新执行 install.sh
 ```
 
 ## 目录结构
@@ -41,44 +66,42 @@ git pull
 collinSkill/
 ├── README.md
 ├── install.sh
-├── AGENTS.md               # 全局 AI 指令（Claude CLAUDE.md 同步链接到此）
+├── AGENTS.md
 └── skills/
-    ├── note/
-    │   ├── SKILL.md
-    │   └── references/
-    │       ├── para-guide.md
-    │       └── frontmatter-template.md
-    ├── note-review/
-    │   └── SKILL.md
-    ├── prd-analyze/
-    │   ├── SKILL.md
-    │   └── references/
-    │       └── prd-checklist.md
-    ├── tech-doc/
-    │   ├── SKILL.md
-    │   └── references/
-    │       └── tech-doc-template.md
-    ├── worklog/
-    │   ├── SKILL.md
-    │   └── references/
-    │       └── worklog-template.md
-    ├── weekly/
-    │   └── SKILL.md
-    └── standup/
-        └── SKILL.md
+    ├── note/               # Obsidian 笔记（PARA + frontmatter）
+    ├── note-review/        # 周期性笔记整理
+    ├── prd-analyze/        # PRD 技术解读
+    ├── tech-doc/           # 技术方案文档
+    ├── worklog/            # 每日工作记录（git + 飞书 + 手动）
+    ├── lark-worklog/       # 飞书数据拉取层
+    ├── weekly/             # 周报生成（三路数据源）
+    └── standup/            # 站会稿
 ```
 
 ## 配置
 
-安装后在 `~/.env.collinskill`（或直接修改 shell profile）中设置：
-
 ```bash
+# 添加到 ~/.zshrc 或 ~/.bashrc
+
 # Obsidian vault 根目录
 export OBSIDIAN_VAULT="$HOME/Documents/ObsidianVault"
 
-# 周报/日报归档目录（相对于 vault 根目录）
+# 日报/周报归档目录（相对于 vault 根目录）
 export OBSIDIAN_DAILY="Journal/Daily"
 export OBSIDIAN_WEEKLY="Journal/Weekly"
+```
+
+## 数据流
+
+```
+飞书日历/任务
+    ↓ lark-worklog
+    ↓
+git log ──────→ worklog → Obsidian Daily Notes
+    ↓               ↓
+手动输入         weekly → Obsidian Weekly Notes
+                    ↓
+                standup（读昨日 worklog）
 ```
 
 ## 贡献与维护
