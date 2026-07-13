@@ -20,7 +20,8 @@
 - **`/req-worktree`** — 用户要创建/切换/清理需求 worktree 时（隔离开发环境）
 - **`/req-test`** — 用户要针对技术方案设计测试方案、生成可执行测试骨架时（方案先行，测试点锚定方案的风险/接口/边界，可自运行生成报告）
 - **`/req-review`** — 用户提 MR 前自检、或需要辅助评审他人 PR 时（自动拉 diff → 多 Agent 分维度 CR → MR 自检清单）
-- **`/req-done`** — 用户说「需求上线了」「收尾归档」时（验证合并 → 生成 retro → 清理 worktree → 记录 worklog）
+- **`/req-done`** — 用户说「需求上线了」「收尾归档」时（验证合并 → 生成 retro → 清理 worktree → 记录 worklog → 追加 flow-metrics）
+- **`/flow-retro`** — 用户说「流程复盘」「看看流程效果」时，或积累够 5 个需求后（读 flow-metrics.jsonl 算等级判定/风险命中/返工三指标，判断流程健康度）
 
 ## 通用约定
 

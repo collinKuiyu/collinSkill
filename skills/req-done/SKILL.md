@@ -304,6 +304,51 @@ git worktree list | grep "<req-id>"
 
 若今日 worklog 文件不存在，自动创建。
 
+### Step 7.5 — 追加流程监控日志（flow-metrics）
+
+> 每个需求收尾时，往一个**单独的日志文件**追加一行结构化 metrics。这个文件是流程效果分析的唯一数据源，`/flow-retro` 读它算指标。req-done 是每个需求的唯一出口，是天然的记录锚点。
+
+**日志路径**（按优先级）：
+
+```bash
+# 优先写入 Obsidian（跨工作仓库集中记录）
+METRICS="$OBSIDIAN_VAULT/Journal/flow-metrics.jsonl"
+# 未配置 Obsidian 时降级到当前仓库
+[ -z "$OBSIDIAN_VAULT" ] && METRICS="$GIT_ROOT/.claude/flow-metrics.jsonl"
+mkdir -p "$(dirname "$METRICS")"
+```
+
+**采集字段**（大部分本 skill 前面步骤已收集，缺失填 `null`，不阻断）：
+
+| 字段 | 来源 | 说明 |
+|------|------|------|
+| `req_id` | Step 2a | 需求标识 |
+| `domain` | Step 3D | 归档领域 |
+| `level` | prd-analysis.md 或询问用户 | 简单/中等/复杂 |
+| `predicted_days` | 由 level 映射：简单=1 / 中等=3 / 复杂=7 | 预估耗时（等级中位数） |
+| `actual_days` | Step 3B 开发周期 | 实际工作日 |
+| `commits` `files` `insertions` `deletions` | Step 3A git 统计 | 规模，采集失败填 null |
+| `risks_high` `risks_mid` `risks_low` | 读 prd-analysis.md 风险清单计数 | 事前识别的风险数 |
+| `pitfalls` | 读 retro.md「踩坑记录」实际条目数（排除 _待补充_） | 事后真实踩坑数 |
+| `cr_high` `cr_mid` `cr_low` | 读 req-review 产物或会话记录，无则 null | CR 拦下的问题数 |
+| `fix_commits` | `git log "$MERGE_BASE..$BRANCH" --oneline \| grep -ic '^[a-f0-9]* fix'` | 本需求内 fix commit 数 |
+| `merged_at` | Step 2c | 合并时间 |
+| `logged_at` | 当前时间 | 记录时间 |
+
+**写入**（追加一行 JSON，用 Write/Edit 以追加方式写，不覆盖已有内容）：
+
+```json
+{"req_id":"user-avatar-upload","domain":"用户中心","level":"中等","predicted_days":3,"actual_days":5,"commits":8,"files":23,"insertions":1240,"deletions":88,"risks_high":2,"risks_mid":1,"risks_low":1,"pitfalls":3,"cr_high":2,"cr_mid":1,"cr_low":1,"fix_commits":2,"merged_at":"2026-07-13T15:32:00+08:00","logged_at":"2026-07-13T16:00:00+08:00"}
+```
+
+> 采集不到的字段填 `null` 而非跳过整行——保证每个需求都有一条记录，缺字段不影响其他字段的分析。写入失败（权限/路径）时输出该行 JSON 到终端，提示手动补录，不阻断收尾流程。
+
+**计数提示**：写入后统计日志总行数，若为 5 的倍数，提示：
+```
+已积累 <N> 个需求的流程数据（本文件共 <N> 行）。
+建议运行 /flow-retro 复盘最近一轮，看等级判定/风险命中/返工三项指标趋势。
+```
+
 ## 输出示例
 
 ```
@@ -315,6 +360,7 @@ git worktree list | grep "<req-id>"
   retro      已写入：$OBSIDIAN_VAULT/Projects/用户中心/user-avatar-upload/retro.md
   worktree   已清理：.worktrees/user-avatar-upload/，本地分支已删除
   worklog    已追加到今日日志
+  metrics    已追加到 Journal/flow-metrics.jsonl（第 5 行，可跑 /flow-retro 复盘）
 
 注意：retro 中有 3 处 [自动生成，请确认] 内容需要人工补充：
   技术决策记录（第 2 条空着）
@@ -331,9 +377,11 @@ git worktree list | grep "<req-id>"
 - Obsidian 写入失败（权限/路径问题）→ 输出内容到终端，提示手动保存
 - worktree 清理失败（有未提交变更且用户拒绝）→ 跳过清理，记录到输出中
 - worklog 追加失败 → 跳过，不影响主流程
+- flow-metrics 写入失败 → 输出该行 JSON 到终端，提示手动补录，不阻断收尾
 
 ## 注意事项
 
 - worktree 清理是不可逆操作，有未提交内容时始终询问确认
 - retro 文档中的 `[自动生成，请确认]` 内容仅作参考，需人工审阅
-- `--dry-run` 模式会输出完整 retro 预览，但不写入任何文件，适合提前检查格式
+- `--dry-run` 模式会输出完整 retro 预览，但不写入任何文件，也不追加 flow-metrics
+- flow-metrics.jsonl 一行一个需求，采集不到的字段填 `null`，保证每个需求都有记录

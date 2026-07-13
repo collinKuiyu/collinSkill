@@ -436,7 +436,8 @@
 | `req-worktree` | `/req-worktree` | Phase 4 | git worktree 管理，隔离并行开发 |
 | `req-test` | `/req-test` | Phase 5 | 测试方案设计（方案先行）+ 可执行骨架 + 自运行报告 |
 | `req-review` | `/req-review` | Phase 5 | 代码评审辅助，多 Agent 分维度 CR + MR 自检清单 |
-| `req-done` | `/req-done` | Phase 6 | 需求收尾归档，生成 retro + 清理 worktree |
+| `req-done` | `/req-done` | Phase 6 | 需求收尾归档，生成 retro + 清理 worktree + 追加 flow-metrics |
+| `flow-retro` | `/flow-retro` | 元层/监控 | 流程效果复盘，读 flow-metrics 算等级判定/风险命中/返工三指标 |
 | `worklog` | `/worklog` | Phase 6 | 日终工作记录，三路自动采集 |
 | `standup` | `/standup` | Phase 6 | 站会稿，自动读昨日数据 |
 | `weekly` | `/weekly` | Phase 6 | 周报，三路自动汇总 |
@@ -597,4 +598,52 @@ Step 6  /req-done user-avatar-upload
 | 多 Agent CR | `/req-review --multi-agent` | diff 大 / 跨多模块 / 想深审时。>200 行自动触发 |
 | 强制单 Agent | `/req-review --single` | 小改动想跳过多 Agent、主会话快审时 |
 | 在途需求总览 | `/req --status` | 多需求并行，想一眼看清每个走到哪一步时（只读，不改文件） |
+
+---
+
+## 十、流程自监控：如何判断这套流程的效果与迭代路径
+
+> 这套流程是个人设计的，没有团队平台出报表——监控靠**流程自身沉淀的结构化数据**反推。核心思路：不看「用了几次 skill」，而看**事前预测和事后现实的差距**，差距缩小 = 流程在变准。
+
+### 监控闭环
+
+```
+每个需求走完 /req-done
+   └─ 自动追加一行 metrics 到 flow-metrics.jsonl（单独的监控日志文件）
+      字段：等级 / 预估耗时 / 实际耗时 / 规模 / 事前风险数 / 实际踩坑数 / CR风险数 / fix数
+   └─ 每满 5 行提示：该跑 /flow-retro 复盘了
+
+需要复盘时（手动 or 被提示）
+   └─ /flow-retro 读 flow-metrics.jsonl，算三项核心指标 → 出健康报告
+   └─ 报告归档到 Journal/flow-retro-<日期>.md，供跨轮次趋势对比
+```
+
+### 三项核心指标
+
+| 指标 | 算法 | 反映什么 |
+|------|------|---------|
+| **等级判定准确率** | 实际耗时是否落在 `/req` 判定等级的区间内 | 流程的校准度。系统性偏差 → 六信号表阈值要调 |
+| **风险命中率** | 事前识别的中高风险数 vs retro 实际踩坑数 | 事前分析的有效性。太低=过度保守浪费 token，漏网多=分析有盲区 |
+| **返工率** | fix commit 占比 + CR 高优先级风险拦截效果 | 质量门禁是否真的起作用 |
+
+### 监控数据源：flow-metrics.jsonl
+
+- **路径**：`$OBSIDIAN_VAULT/Journal/flow-metrics.jsonl`，未配 Obsidian 降级到仓库 `.claude/flow-metrics.jsonl`
+- **写入方**：只有 `/req-done`（每个需求唯一出口，天然锚点），一行一个需求
+- **读取方**：只有 `/flow-retro`（只读分析，不改日志）
+- **缺失字段填 `null`**：保证每个需求都有记录，采集失败不阻断收尾
+
+### 迭代路径判断原则
+
+**看趋势，不看单点**——一个需求超时可能是需求本身的问题，连续两轮同类指标恶化才是流程问题。
+
+| 观察到 | 该动哪里 |
+|--------|---------|
+| 等级判定准确率逐轮上升 | 阈值微调即可，不用大改 |
+| 风险命中率稳定、无新类型踩坑 | prd-checklist 可以冻结 |
+| 返工率下降 | CR 维度保持 |
+| 某指标连续两轮恶化 | 重点改对应 skill 的**根因**，别打补丁 |
+| 所有指标平稳良好 | 流程进入稳态，停止折腾，专注做需求 |
+
+> **反模式**：因单次异常数据就大改流程。改流程遵循「连续两轮恶化才动，且改根因不打补丁」。
 

@@ -20,7 +20,8 @@
 | `req-worktree` | `/req-worktree` | git worktree 管理：create/list/status/switch/clean |
 | `req-test` | `/req-test` | 针对技术方案设计测试方案（方案先行）+ 生成可执行测试骨架 + 自运行报告 |
 | `req-review` | `/req-review` | 代码评审辅助：拉 diff → 多 Agent 分维度 CR → MR 自检清单 |
-| `req-done` | `/req-done` | 需求收尾归档：验证合并 → 生成 retro → 清理 worktree → 记录 worklog |
+| `req-done` | `/req-done` | 需求收尾归档：验证合并 → 生成 retro → 清理 worktree → 记录 worklog → 追加 flow-metrics |
+| `flow-retro` | `/flow-retro` | 流程效果复盘：读 flow-metrics 日志算等级判定/风险命中/返工三指标 |
 
 ## 推荐配合使用（不内置，单独安装）
 
@@ -76,7 +77,8 @@ collinSkill/
     ├── req-worktree/           # git worktree 管理（隔离开发环境）
     ├── req-test/               # 测试方案设计（方案先行）+ 可执行骨架
     ├── req-review/             # 代码评审辅助（多 Agent 分维度 CR + MR 清单）
-    └── req-done/               # 需求收尾归档（retro + worktree 清理）
+    ├── req-done/               # 需求收尾归档（retro + worktree 清理 + flow-metrics）
+    └── flow-retro/             # 流程效果复盘（读 flow-metrics 算三指标）
 ```
 
 ## 配置
