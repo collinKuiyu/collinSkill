@@ -16,7 +16,7 @@ argument-hint: "[内容描述]  例如: /worklog 今天还完成了需求评审"
 /worklog <补充内容>         # 快速追加一条手动记录
 /worklog --read            # 只读取今日已有日志，不新增
 /worklog --yesterday       # 查看/补充昨日日志
-/worklog --source=hermes   # 标记当前会话为 Hermes 代码开发来源
+/worklog --source=<tool>    # 标记当前会话由指定工具触发（如 cursor、windsurf 等）
 ```
 
 ## 执行流程
@@ -95,7 +95,7 @@ lark-cli task +get-my-tasks \
 
 若 `lark-cli` 未安装、未登录、或 API 报错，静默跳过此路，流程继续。
 
-飞书认证规则参考本机 `lark-shared` skill。
+若登录后调用仍报权限不足，重新执行 `lark-cli auth login` 并确认已授权日历和任务读取权限（所需 scope：`calendar:calendar:readonly`、`task:task:readonly`）。
 
 ---
 
@@ -129,10 +129,10 @@ lark-cli task +get-my-tasks \
 _来源: git(N条) + lark日历(N条) + lark任务(N条) + 手动(N条)_
 ```
 
-使用 `--source=hermes` 时追加：
+使用 `--source=<tool>` 时追加：
 
 ```
-_来源: hermes_
+_来源: <tool>_
 ```
 
 ### Step 5 — 写入文件

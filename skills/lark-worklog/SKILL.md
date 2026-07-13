@@ -30,8 +30,6 @@ lark-cli auth status
 lark-cli auth login
 ```
 
-> 完整的 lark-cli 认证和权限规则请参考本机 `lark-shared` skill（路径：`~/.claude/skills/lark-shared/SKILL.md` 或 `~/.codex/skills/lark-shared/SKILL.md`）。
-
 ## 使用方式
 
 ```
@@ -137,4 +135,4 @@ lark-cli task +get-my-tasks --due-before <今日23:59> --not-completed
 - 飞书 API 有频率限制，不要短时间内多次调用
 - 任务的人员字段（assignee）会调用通讯录解析为真实姓名
 - 时间格式统一为本地时区，不使用 UTC
-- 若调用返回权限不足，按 `lark-shared` 的指引添加对应 scope
+- 若调用返回权限不足，执行 `lark-cli auth login` 重新登录并确认已授权日历和任务的读取权限（所需 scope：`calendar:calendar:readonly`、`task:task:readonly`）

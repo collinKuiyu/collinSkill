@@ -31,7 +31,7 @@ week: "YYYY-WXX"
 > 
 
 ---
-_工时: _ 小时 | _来源: manual / hermes / standup_
+_工时: _ 小时 | _来源: manual / git / lark / standup_
 ```
 
 ## 字段说明
@@ -40,7 +40,7 @@ _工时: _ 小时 | _来源: manual / hermes / standup_
 |------|------|
 | `date` | ISO 8601 日期 |
 | `week` | 所属周，格式 `YYYY-WXX`，方便周报聚合 |
-| `来源` | 记录是手动输入、Hermes 触发还是站会总结生成 |
+| `来源` | 记录是手动输入、git 自动采集、lark 自动采集还是站会总结生成 |
 
 ## 事项格式建议
 
