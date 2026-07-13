@@ -14,6 +14,7 @@
 - **`/lark-worklog`** — 用户要单独查看飞书今日/本周安排时
 - **`/weekly`** — 用户要生成周报时（自动采集三路数据）
 - **`/standup`** — 用户要准备站会发言时（自动读取昨日 worklog + 飞书）
+- **`/note-publish`** — 用户要把 Obsidian 笔记发布/迁移到飞书知识库时（支持单篇、批量、按 tag 过滤）
 - **`/codebase-onboarding`** — 用户进入陌生代码库、说「帮我了解这个项目」「生成 CLAUDE.md」时
 
 ## 通用约定

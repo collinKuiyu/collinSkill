@@ -15,6 +15,7 @@
 | `lark-worklog` | `/lark-worklog` | 从飞书日历/任务拉取工作数据 |
 | `weekly` | `/weekly` | 周报生成（自动三路数据源：worklog + git + 飞书） |
 | `standup` | `/standup` | 站会稿（自动读取昨日 worklog + 飞书日历） |
+| `note-publish` | `/note-publish` | 将 Obsidian 笔记推送到飞书知识库（支持单篇/批量/tag 过滤） |
 
 ## 推荐配合使用（不内置，单独安装）
 
@@ -64,7 +65,8 @@ collinSkill/
     ├── worklog/                # 每日工作记录（自动三路采集）
     ├── lark-worklog/           # 飞书数据拉取层
     ├── weekly/                 # 周报生成（自动三路数据源）
-    └── standup/                # 站会稿（自动读取昨日数据）
+    ├── standup/                # 站会稿（自动读取昨日数据）
+    └── note-publish/           # Obsidian 笔记迁移到飞书知识库
 ```
 
 ## 配置
