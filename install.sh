@@ -48,10 +48,31 @@ link_skills() {
     count=$((count + 1))
   done
 
+  # 清理死链：指向本仓库 skills/ 但源目录已删除/改名的残留链接
+  # 只处理归属本仓库的链接（readlink 前缀匹配），绝不动用户手动安装的其他 skill
+  local pruned=0
+  for link_path in "$target_dir"/*; do
+    [ -L "$link_path" ] || continue
+    local dest
+    dest="$(readlink "$link_path")"
+    case "$dest" in
+      "$SKILLS_SRC"/*)
+        if [ ! -d "$dest" ]; then
+          rm "$link_path"
+          warn "清理死链: $(basename "$link_path")（源已删除）"
+          pruned=$((pruned + 1))
+        fi
+        ;;
+    esac
+  done
+
   if [ "$count" -gt 0 ]; then
     success "[$label] 链接 $count 个 skill"
   else
     info "[$label] 所有 skill 已是最新"
+  fi
+  if [ "$pruned" -gt 0 ]; then
+    info "[$label] 清理 $pruned 个失效链接"
   fi
 }
 

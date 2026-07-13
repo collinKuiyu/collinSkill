@@ -8,9 +8,9 @@
 |-------|------|------|
 | `note` | `/note` | Obsidian 笔记创建与整理（PARA 方法） |
 | `note-review` | `/note-review` | 周期性笔记扫描与归档建议 |
-| `prd-analyze` | `/prd-analyze` | PRD 解读，输出面向开发的技术摘要 + 需求等级推断 |
-| `tech-doc` | `/tech-doc` | 技术方案文档撰写（支持 brief / standard / full 深度） |
-| `codebase-onboarding` | `/codebase-onboarding` | 分析陌生代码库，生成架构指南 + CLAUDE.md |
+| `prd-analyze` | `/prd-analyze` | PRD 解读，输出技术摘要 + 需求等级推断 + 沉淀需求流水到领域库 |
+| `tech-doc` | `/tech-doc` | 技术方案文档（brief/standard/full）+ 沉淀业务规则/接口到领域库 |
+| `codebase-onboarding` | `/codebase-onboarding` | 分析陌生代码库，生成架构指南 + CLAUDE.md + 沉淀技术栈到领域库 |
 | `worklog` | `/worklog` | 每日工作记录（自动采集 git + 飞书 + 手动） |
 | `lark-worklog` | `/lark-worklog` | 从飞书日历/任务拉取工作数据 |
 | `weekly` | `/weekly` | 周报生成（自动三路数据源：worklog + git + 飞书） |
@@ -81,6 +81,24 @@ collinSkill/
     └── flow-retro/             # 流程效果复盘（读 flow-metrics 算三指标）
 ```
 
+### Obsidian vault 产物布局
+
+```
+$OBSIDIAN_VAULT/
+├── Projects/<领域>/<req-id>/   # 需求视角（一次性）：prd-analysis / tech-doc / retro
+├── Areas/<领域>/               # 领域视角（长期累积）：三轮分析自动回流
+│   ├── README.md               #   领域画像总览（入口，双链另三个文件）
+│   ├── 需求流水.md              #   需求迭代流水 ← prd-analyze
+│   ├── 代码实现.md              #   技术栈/架构/接口/DB，按集群分节 ← codebase-onboarding + tech-doc
+│   └── 业务规则.md              #   状态机/流程/业务规则 ← tech-doc + prd-analyze
+└── Journal/
+    ├── flow-metrics.jsonl       # 流程监控日志（req-done 写，flow-retro 读）
+    ├── Daily/ / Weekly/         # 日报 / 周报
+    └── flow-retro-<date>.md     # 流程复盘报告
+```
+
+> 领域库规范见 `skills/prd-analyze/references/area-kb-spec.md`。
+
 ## 配置
 
 ```bash
@@ -105,6 +123,17 @@ git log ──────→ worklog → Obsidian Daily Notes
 手动输入         weekly → Obsidian Weekly Notes
                     ↓
                 standup（读昨日 worklog）
+```
+
+领域知识回流（需求视角 → 领域视角）：
+
+```
+prd-analyze ────────→ Projects/<领域>/<req-id>/  ┐
+codebase-onboarding ─→（需求视角，一次性）       │ 自动回流
+tech-doc ───────────→                            ┘
+                                                  ↓
+                    Areas/<领域>/{README, 需求流水, 代码实现, 业务规则}.md
+                    （领域视角，跨需求长期累积）
 ```
 
 ## 贡献与维护
