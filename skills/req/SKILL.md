@@ -168,15 +168,20 @@ ls "$OBSIDIAN_VAULT/Projects/"*/*/ 2>/dev/null
 **简单需求（≤ 1 天）：**
 
 ```
-进度：0/3
+进度：0/5
 
-  Step 1/3  风险快扫（正在执行）
-  Step 2/3  直接编码
-  Step 3/3  /worklog 日终记录
+  Step 1/5  /prd-analyze --focus=risk          — 轻量澄清（正在执行）
+  Step 2/5  /req-worktree create <req-id>        — 创建独立开发分支
+  Step 3/5  /tech-doc --from-prd --depth=brief   — 轻量技术方案（方案确认后才编码）
+  Step 4/5  按方案编码 →（可选 /req-review）      — 编码 + 提 MR 前自检
+  Step 5/5  /req-done <req-id>                    — 验证收尾归档
 ```
 
-立即对需求内容运行风险快扫（等同于 `/prd-analyze --focus=risk`），输出结果后询问：
+> **方案先行同样适用简单需求**：即便是小改动，也先出一份 brief 轻量方案（背景+方案+风险三节）作为质量门禁，方案确认后再编码。区别只在方案深度（brief），不在于跳不跳过方案。简单需求不强制 `/req-test`（brief 方案不含完整接口/序列图，编码时自测即可）。
+
+立即对需求内容运行轻量 `/prd-analyze --focus=risk`（输出核心摘要 + 风险 + 等级确认），结束后询问：
 「风险扫描完成。发现任何需要升级为中等需求的风险吗？（是/否）」
+无需升级则输出 next-steps，引导 `/req-worktree create <req-id>`。
 
 ---
 
@@ -271,5 +276,5 @@ ls "$OBSIDIAN_VAULT/Projects/"*/*/ 2>/dev/null
 
 - `/req` 是编排入口，不替代子 skill，只负责路由和引导
 - 需求标识一旦确认，后续所有产物（分支名、Obsidian 目录）保持一致
-- 简单需求可以不创建 worktree，直接在主分支编码
+- 所有等级（含简单）都遵循「方案先行」：PRD 澄清后先出技术方案、建 worktree，方案确认后再编码。简单需求的区别仅在方案深度（brief）和跳过 req-test，不在于跳过方案本身
 - 若用户中途改变需求等级，只影响后续步骤，已完成的步骤保持不变

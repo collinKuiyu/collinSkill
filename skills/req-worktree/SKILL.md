@@ -135,8 +135,8 @@ Worktree 创建成功
 下一步（主路径）：
   进入 worktree 目录，运行 /tech-doc --from-prd 撰写技术方案
 
-分支路径：
-  若跳过技术方案，直接开始编码（简单需求适用）
+简单需求：
+  运行 /tech-doc --from-prd --depth=brief 出轻量方案，确认后再编码
 
 完成后：/req-done user-avatar-upload 验证合并并归档
 ─────────────────────────────────
