@@ -19,9 +19,74 @@ argument-hint: "[需求描述 或 prd路径]  例如: /req 用户头像上传, /
 /req --level=simple      # 强制指定等级，跳过自动判断
 /req --level=medium
 /req --level=complex
+/req --status            # 总览：所有在途需求当前处于哪个阶段（单一面板视图）
 ```
 
 ## 执行流程
+
+### `--status` — 在途需求总览（单一面板）
+
+> 工作流可视化：多需求并行时，一眼看清每个需求处在「写方案 / 编码 / 待评审 / 待归档」哪一步。数据来自 git worktree + Obsidian 产物，不依赖任何外部平台。
+
+**数据采集（三路聚合，任一路失败静默跳过）**：
+
+```bash
+# 1. 活跃 worktree（每个对应一个在途需求）
+git worktree list --porcelain 2>/dev/null
+
+# 2. 各 worktree 分支的合并状态（复用 req-worktree 的三重判断）
+git fetch origin --quiet 2>/dev/null || true
+MAIN=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's@^refs/remotes/origin/@@')
+MAIN="${MAIN:-main}"
+
+# 3. Obsidian 产物（判断需求走到哪一步）
+#    prd-analysis.md 存在 → 已完成需求分析
+#    tech-doc-*.md 存在   → 已完成方案设计
+#    retro.md 存在        → 已收尾归档
+ls "$OBSIDIAN_VAULT/Projects/"*/*/ 2>/dev/null
+```
+
+**阶段推断规则**（按产物和 git 状态组合判断）：
+
+| 阶段 | 判断依据 |
+|------|---------|
+| 需求分析 | 有 worktree/分支，但无 tech-doc 产物 |
+| 方案设计 | 有 tech-doc 产物，分支无 commit 或仅骨架 commit |
+| 编码中 | 分支有实质 commit，未合并 |
+| 待评审 | 分支有 commit，本地无未提交变更（疑似待提 MR） |
+| 待归档 | 分支已合并（或疑似 squash 合并），但无 retro.md |
+| 已归档 | retro.md 存在 |
+
+**输出格式**：
+
+```
+在途需求总览（共 3 个）
+─────────────────────────────────
+
+  user-avatar-upload            [编码中]
+    分支：feat/user-avatar-upload（未合并，5 commits）
+    产物：prd-analysis ✅  tech-doc ✅  retro —
+    未提交：3 个文件
+    下一步：完成编码 → /req-review 自检
+
+  order-refactor                [待归档]
+    分支：refactor/order-refactor（已合并到 main）
+    产物：prd-analysis ✅  tech-doc ✅  retro —
+    下一步：/req-done order-refactor 生成 retro 并清理 worktree
+
+  points-expiry                 [方案设计]
+    分支：feat/points-expiry（无 commit）
+    产物：prd-analysis ✅  tech-doc —  retro —
+    下一步：/tech-doc --from-prd 撰写技术方案
+
+─────────────────────────────────
+待处理提醒：
+  1 个需求待归档（order-refactor）→ 建议尽快 /req-done
+```
+
+`--status` 是只读操作，不修改任何文件。执行完直接结束，不进入后续 Step。
+
+---
 
 ### Step 1 — 读取需求内容
 
@@ -34,21 +99,28 @@ argument-hint: "[需求描述 或 prd路径]  例如: /req 用户头像上传, /
 
 ### Step 2 — 自动识别需求等级
 
-基于需求内容，对以下 5 个维度打分，推断等级。
+等级判定统一复用 `/prd-analyze` 的推断逻辑（Step 3.5 的六信号表），避免出现「`/req` 判一个等级、`/prd-analyze` 又判另一个」的矛盾。
 
-| 维度 | 简单（1分） | 中等（2分） | 复杂（3分） |
-|------|------------|------------|------------|
-| 预估工作量 | ≤ 1 天 | 2–5 天 | 1 周以上 |
-| 涉及服务数 | 1 个，已知 | 2–3 个 | 4 个以上 |
-| 改动性质 | 加字段/改文案/加配置 | 新功能/改业务流程 | 架构重构/跨域大功能 |
-| 是否有不可逆操作 | 否 | 偶有（可回滚）| 是（数据迁移/字段删除） |
-| 是否需要跨团队对齐 | 否 | 偶有 | 是 |
+**判定信号（与 `/prd-analyze` Step 3.5 完全一致）**：
 
-**判定规则**：
-- 总分 5–7 → **简单**
-- 总分 8–11 → **中等**
-- 总分 12–15 → **复杂**
-- 任意维度打 3 分（复杂列）→ 直接升级为**复杂**，不管总分
+| 信号 | 简单 | 中等 | 复杂 |
+|------|------|------|------|
+| 高风险数量 | 0 | 1 | ≥ 2 |
+| 涉及服务数 | 1 | 2–3 | ≥ 4 |
+| 核心需求条目 | ≤ 3 | 4–7 | ≥ 8 |
+| 数据迁移 | 无 | 有（可回滚）| 有（不可回滚）|
+| 不可逆操作 | 无 | 有但局部 | 有且影响面广 |
+| 新增实体/表 | 0 | 1–2 | ≥ 3 |
+
+**判定逻辑**（与 `/prd-analyze` 相同）：
+- 满足任意一个「复杂」列条件 → **复杂**
+- 无「复杂」条件，且满足任意一个「中等」列条件 → **中等**
+- 否则 → **简单**
+- 若信号矛盾，取更高等级，并在理由中说明矛盾项
+
+> **判定时机**：
+> - 若本会话已运行过 `/prd-analyze`，直接采用它输出的等级，不重复判定。
+> - 若尚未运行，`/req` 基于当前需求内容按上表快速判定一个初步等级；后续 Step 4 中若跑了完整 `/prd-analyze`，以其结果为准（如有出入，提示用户等级已更新）。
 
 若通过 `--level=` 强制指定，跳过自动判断直接进入 Step 3。
 

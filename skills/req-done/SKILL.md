@@ -38,38 +38,59 @@ MAIN=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's@^refs/remo
 # 若失败，依次尝试 main / master
 ```
 
-### Step 2 — 验证合并状态
+### Step 2 — 解析分支名并验证合并状态
 
-**目标**：确认 `feat/<req-id>` 已合并到主分支，避免误操作清理未合并的分支。
+**Step 2a — 解析实际分支名**
+
+req-id 可能对应 `feat/` / `fix/` / `refactor/` 任一前缀，且分支可能已在合并后被删除。按顺序解析：
 
 ```bash
 git fetch origin --quiet 2>/dev/null || true
 
-# 方式 1：检查分支是否在已合并列表中
-git branch -r --merged "origin/$MAIN" 2>/dev/null | grep "<req-id>"
+# 在本地和远端所有分支中查找匹配 req-id 的分支（覆盖 feat/fix/refactor）
+BRANCH=$(git branch -a --format='%(refname:short)' 2>/dev/null \
+  | grep -E "(^|/)(feat|fix|refactor)/<req-id>$" | head -1)
 
-# 方式 2：检查本地分支
-git branch --merged "$MAIN" 2>/dev/null | grep "<req-id>"
+# 若已被删除，BRANCH 为空，后续统计走 merge commit 兜底（Step 3）
 ```
 
-若 `--skip-verify` 未指定且未找到合并证据：
+**Step 2b — 验证合并（三重判断，兼容 squash/rebase）**
+
+`git branch --merged` 无法识别 squash/rebase merge（分支 commit hash 全变）。三种方式依次判断：
+
+```bash
+# 方式 1：标准合并（fast-forward / merge commit）
+git branch -a --merged "origin/$MAIN" 2>/dev/null | grep -E "(feat|fix|refactor)/<req-id>$"
+
+# 方式 2：squash/rebase —— 分支改动是否已全落到 origin/MAIN
+[ -n "$BRANCH" ] && git cherry "origin/$MAIN" "$BRANCH" 2>/dev/null | grep -c '^+'
+#   输出 0 → 改动已全部落地（疑似 squash 合并）
+
+# 方式 3：在 origin/MAIN 历史中按 req-id 查 merge commit / squash commit
+git log "origin/$MAIN" --oneline 2>/dev/null | grep -i "<req-id>" | head -3
+```
+
+任一命中即视为已合并。若 `--skip-verify` 未指定且三种方式都未找到证据：
 
 ```
-分支 feat/<req-id> 未检测到已合并到 main。
+分支 <req-id>（feat/fix/refactor）未检测到已合并到 main。
 
 可能原因：
   - 代码尚未合并（请先合并再运行 /req-done）
-  - 分支已被远端删除但合并记录仍在（可加 --skip-verify 跳过验证）
+  - 分支已被远端删除且用 squash 合并，历史中无 req-id 关键字（可加 --skip-verify 跳过验证）
   - req-id 不正确（请确认分支名）
 
 是否强制继续？（输入 yes 继续，回车取消）：
 ```
 
-记录合并时间 `merged_at`（从 merge commit 时间戳提取）：
+**Step 2c — 记录合并时间 `merged_at`**
 
 ```bash
-git log "$MAIN" --merges --oneline | grep "<req-id>" | head -1
-git show <merge-hash> --format="%ci" -s
+# 优先：merge commit 时间戳
+MERGE_HASH=$(git log "origin/$MAIN" --oneline 2>/dev/null | grep -i "<req-id>" | head -1 | awk '{print $1}')
+[ -n "$MERGE_HASH" ] && git show "$MERGE_HASH" --format="%ci" -s 2>/dev/null
+
+# 兜底（squash 无 req-id 关键字）：询问用户或留空标注「未能自动检测」
 ```
 
 ### Step 3 — 收集需求数据
@@ -78,32 +99,41 @@ git show <merge-hash> --format="%ci" -s
 
 **A. git 统计**
 
+分两种情况——分支仍存在（用 `$BRANCH`），或已删除只剩 merge commit（用 `$MERGE_HASH`）：
+
 ```bash
-# 找到本分支与 main 的分叉点
-MERGE_BASE=$(git merge-base "$MAIN" "feat/<req-id>" 2>/dev/null)
+# 情况 1：分支仍存在（Step 2a 解析到 $BRANCH）
+if [ -n "$BRANCH" ]; then
+  MERGE_BASE=$(git merge-base "origin/$MAIN" "$BRANCH" 2>/dev/null)
+  git log "$MERGE_BASE..$BRANCH" --oneline 2>/dev/null                 # commit 列表
+  git diff "$MERGE_BASE" "$BRANCH" --stat 2>/dev/null                  # 文件变更
 
-# 统计本分支的所有 commits
-git log "$MERGE_BASE..feat/<req-id>" --oneline 2>/dev/null \
-  || git log "$MERGE_BASE..origin/feat/<req-id>" --oneline 2>/dev/null
+# 情况 2：分支已删除，但找到了 merge commit（$MERGE_HASH）
+elif [ -n "$MERGE_HASH" ]; then
+  # merge commit 的差异 = 本次合并引入的全部改动
+  git show "$MERGE_HASH" --stat --oneline 2>/dev/null
+  git log "$MERGE_HASH^1..$MERGE_HASH^2" --oneline 2>/dev/null || true # 若是真 merge
 
-# 统计文件变更
-git diff "$MERGE_BASE" "feat/<req-id>" --stat 2>/dev/null \
-  || git diff "$MERGE_BASE" "origin/feat/<req-id>" --stat 2>/dev/null
+# 情况 3：都没有 → 统计不可用，retro 中标注「git 数据未能自动采集」
+fi
 ```
 
 收集：
 - commit 数量
 - 变更文件数（新增/修改/删除各多少）
 - 净增行数（insertions / deletions）
+- 若三种情况都失败 → retro 数据摘要写「未能自动采集」，不阻断后续流程
 
 **B. 开发周期**
 
 按优先级推算开始日期：
 
 1. 读取 `$OBSIDIAN_VAULT/Projects/**/<req-id>/prd-analysis.md` 的 frontmatter `date` 字段
-2. 读取本分支最早 commit 的时间：
+2. 读取本分支最早 commit 的时间（用 Step 2a 解析的 `$BRANCH`，兼容 feat/fix/refactor；分支已删则用 `$MERGE_BASE`）：
    ```bash
-   git log "feat/<req-id>" --reverse --format="%ci" | head -1 2>/dev/null
+   [ -n "$BRANCH" ] && git log "$BRANCH" --reverse --format="%ci" | head -1 2>/dev/null
+   # 分支已删除：以分叉点后第一个 commit 时间近似
+   [ -z "$BRANCH" ] && [ -n "$MERGE_HASH" ] && git show "$MERGE_HASH^2" --format="%ci" -s 2>/dev/null
    ```
 3. 以上均无时，询问用户：「这个需求大约从什么时候开始开发？（格式 YYYY-MM-DD，回车跳过）」
 
@@ -210,7 +240,7 @@ req-id: <req-id>
 <从已找到的文件列表生成，格式为 [[wikilink]]>
 - PRD 分析：[[<req-id>/prd-analysis]]
 - 技术方案：[[<req-id>/tech-doc-<feature>]]  （若存在）
-- 分支：`feat/<req-id>`
+- 分支：`<BRANCH>`（feat/fix/refactor 之一，取 Step 2a 解析结果）
 - 合并时间：<merged_at>
 ```
 
@@ -253,10 +283,14 @@ git worktree list | grep "<req-id>"
    ```bash
    git worktree remove "$GIT_ROOT/.worktrees/<req-id>" [--force]
    ```
-4. 询问是否删除本地分支：
+4. 询问是否删除本地分支（用 Step 2a 解析的 `$BRANCH`，兼容 feat/fix/refactor）：
    ```bash
-   git branch -d "feat/<req-id>"  # 安全删除（已合并才能成功）
+   git branch -d "$BRANCH"   # 安全删除（标准合并才成功）
+   # squash/rebase 合并的分支 -d 会失败（git 认为未合并），
+   # 已在 Step 2 确认合并的前提下，询问用户是否 -D 强制删除
    ```
+
+> **注意**：清理前确认当前不在待删 worktree 内（否则 `git worktree remove` 失败）。`$GIT_ROOT` 应为主仓库根目录，若当前在 worktree 内，用 `git worktree list --porcelain | head -1` 取主仓库路径。
 
 **若 worktree 不存在**：静默跳过，输出「worktree 不存在，跳过清理」。
 

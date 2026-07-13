@@ -30,22 +30,36 @@ git rev-parse --show-toplevel 2>/dev/null
 git branch --show-current 2>/dev/null
 ```
 
+先确定对比基准并同步远端，避免用过期的本地 main 导致 diff 失真：
+
+```bash
+git fetch origin --quiet 2>/dev/null || true
+# 探测主分支名
+BASE=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's@^refs/remotes/origin/@@')
+BASE="${BASE:-main}"
+# 优先用 origin/<base>（最新），本地 base 可能落后
+BASE_REF="origin/$BASE"
+git rev-parse --verify "$BASE_REF" >/dev/null 2>&1 || BASE_REF="$BASE"  # 无远端时退回本地
+```
+
 根据参数获取 diff：
 
 ```bash
-# 默认：当前分支 vs main（三点 diff，只看分叉后的变更）
-git diff main...HEAD --stat
-git diff main...HEAD
+# 默认：当前分支 vs 基准（三点 diff，只看分叉后的变更）
+git diff "$BASE_REF...HEAD" --stat
+git diff "$BASE_REF...HEAD"
 
-# 指定范围
+# 指定范围（--against=<branch> 时 BASE_REF 换成对应分支）
 git diff <range> --stat && git diff <range>
 
 # 同时获取 commit 列表和变更文件
-git log main..HEAD --oneline
-git diff main...HEAD --name-only
+git log "$BASE_REF..HEAD" --oneline
+git diff "$BASE_REF...HEAD" --name-only
 ```
 
-若 diff 为空，提示：「当前分支与 main 无差异，请确认目标分支或范围是否正确。」
+> `origin/main` 优先于本地 `main`：本地 main 常落后于远端，直接 `git diff main...HEAD` 会把别人已合并、你本地还没拉的改动误算进本次 diff。
+
+若 diff 为空，提示：「当前分支与 $BASE_REF 无差异，请确认目标分支或范围是否正确。」
 
 若 diff 超过 800 行，提示：
 「变更较大（>800 行），分析可能不够全面，建议分批提交后再 review。是否继续全量分析？（是/否）」

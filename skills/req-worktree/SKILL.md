@@ -37,16 +37,34 @@ $GIT_ROOT/
 
 ## 执行流程
 
-### Step 1 — 确认 git 仓库
+### Step 1 — 确认 git 仓库与定位主仓库
 
-所有子命令执行前先验证环境：
+所有子命令执行前先验证环境并定位**主仓库**（不是当前 worktree）：
 
 ```bash
-GIT_ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
+# 当前所在工作区（可能是主仓库，也可能是某个 worktree）
+CURRENT_ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
+
+# 主仓库根目录：worktree list 的第一行永远是主仓库
+MAIN_ROOT=$(git worktree list --porcelain 2>/dev/null | grep '^worktree ' | head -1 | sed 's/^worktree //')
+
+# 兜底：非 worktree 场景下 MAIN_ROOT 与 CURRENT_ROOT 相同
+GIT_ROOT="${MAIN_ROOT:-$CURRENT_ROOT}"
 ```
 
-若当前目录不是 git 仓库，停止并提示：
+若当前目录不是 git 仓库（`CURRENT_ROOT` 为空），停止并提示：
 「当前目录不在 git 仓库中，请在项目目录下执行此命令。」
+
+> **为什么区分主仓库和当前 worktree**：在 worktree 内运行时，`git rev-parse --show-toplevel` 返回的是 worktree 自己而非主仓库。worktree 统一挂在 `$GIT_ROOT/.worktrees/` 下，因此必须先定位主仓库根目录，否则路径拼接和「主仓库」字段都会出错。
+
+**确定主分支名与最新 origin/main**（合并检测的基准，多处复用）：
+
+```bash
+git fetch origin --quiet 2>/dev/null || true
+MAIN=$(git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's@^refs/remotes/origin/@@')
+# 若失败，依次尝试 main / master
+MAIN="${MAIN:-main}"
+```
 
 ---
 
@@ -66,11 +84,7 @@ GIT_ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
 
 **Step 2b — 确认 main 分支名**
 
-```bash
-git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's@^refs/remotes/origin/@@'
-```
-
-若无法检测，依次尝试 `main`、`master`，并告知用户。
+复用 Step 1 已探测的 `$MAIN`（新分支从它切出）。若 Step 1 未能探测到，依次尝试 `main`、`master`，并告知用户。
 
 **Step 2c — 检查分支是否已存在**
 
@@ -136,6 +150,8 @@ Worktree 创建成功
 git worktree list --porcelain
 ```
 
+每个 worktree 的「已合并」状态用 Step 2b 的三重判断（标准合并 / 疑似 squash），不要只用 `git branch --merged`，否则 squash merge 的分支会全部显示为「未合并」。
+
 格式化输出（参考 `references/worktree-status-template.md`）：
 
 ```
@@ -165,13 +181,15 @@ git worktree list --porcelain
 
 ### status — 显示当前 Worktree 状态
 
+复用 Step 1 定位好的 `CURRENT_ROOT`（当前工作区）和 `GIT_ROOT`（主仓库）：
+
 ```bash
-GIT_ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
-CURRENT=$(git rev-parse --show-toplevel 2>/dev/null)
 git branch --show-current 2>/dev/null
 git status --short 2>/dev/null
 git log -1 --oneline 2>/dev/null
 ```
+
+「主仓库」字段显示 `GIT_ROOT`（Step 1 从 `worktree list` 第一行取得），而非 `git rev-parse --show-toplevel`（那会返回当前 worktree 自己）。
 
 输出：
 
@@ -223,23 +241,57 @@ git worktree list --porcelain | grep -B2 "<req-id>" | grep "^worktree"
 
 ### clean — 清理 Worktree
 
-**Step 2a — 安全检查**
+**Step 2a — 当前位置检查**
+
+若用户当前就在待清理的 worktree 内，`git worktree remove` 会失败。先检查：
 
 ```bash
-# 检查是否已合并
-git branch --merged main 2>/dev/null | grep "feat/<req-id>"
-git log main.."feat/<req-id>" --oneline 2>/dev/null | wc -l
+# 待清理 worktree 的绝对路径
+TARGET="$GIT_ROOT/.worktrees/<req-id>"
 
+# 若当前工作区就是目标，提示用户先切走
+if [ "$CURRENT_ROOT" = "$TARGET" ]; then echo "in-target"; fi
+```
+
+若 `in-target`，停止并提示：
+「你当前正在待清理的 worktree 内，请先 `cd $GIT_ROOT`（主仓库）再执行清理。」
+
+**Step 2b — 合并状态检查（三重判断，避免 squash/rebase 误判）**
+
+`git branch --merged` 只能识别 fast-forward / merge commit 方式的合并。若团队用 **squash merge** 或 **rebase merge**（GitHub/GitLab 默认可选项），分支的 commit hash 全变，`--merged` 会**永远判为未合并**。因此用三种方式依次判断，任一命中即视为已合并：
+
+```bash
+BRANCH="feat/<req-id>"   # 实际前缀以创建时为准（feat/fix/refactor）
+
+# 方式 1：标准合并（fast-forward / merge commit）
+git branch --merged "origin/$MAIN" 2>/dev/null | grep -qw "$BRANCH" && echo "merged:ff"
+
+# 方式 2：squash/rebase merge —— 分支的改动是否已全部体现在 origin/MAIN
+#   git cherry 列出「还没进 MAIN」的 commit；若输出为空，说明改动已全部落地
+UNMERGED=$(git cherry "origin/$MAIN" "$BRANCH" 2>/dev/null | grep -c '^+')
+[ "$UNMERGED" = "0" ] && echo "merged:squash-likely"
+
+# 方式 3：兜底 —— 按分支名 / req-id 在 MAIN 的 merge commit 或 message 中查找
+git log "origin/$MAIN" --oneline 2>/dev/null | grep -i "<req-id>" | head -3
+```
+
+判断口径：
+- 方式 1 命中 → **确定已合并**
+- 方式 1 未命中但方式 2 命中 → **很可能已 squash/rebase 合并**（提示用户确认，不当作 100% 确定）
+- 全未命中 → **未合并**
+
+```bash
 # 检查未提交变更
-git -C "$GIT_ROOT/.worktrees/<req-id>" status --porcelain 2>/dev/null
+git -C "$TARGET" status --porcelain 2>/dev/null
 ```
 
 根据检查结果：
 
 | 情况 | 处理方式 |
 |------|----------|
-| 已合并 + 无未提交 | 直接清理，无需确认 |
-| 已合并 + 有未提交 | 警告并等待确认 |
+| 确定已合并 + 无未提交 | 直接清理，无需确认 |
+| 确定已合并 + 有未提交 | 警告并等待确认 |
+| 疑似 squash 合并 | 提示「未检测到标准合并记录，但改动疑似已进 main（squash/rebase）」，列出 req-id 相关的 main commit 供核对，等待确认 |
 | 未合并 + 无未提交 | 警告「分支未合并」并等待确认 |
 | 未合并 + 有未提交 | 双重警告，强调不可逆，等待确认 |
 
@@ -270,26 +322,37 @@ Worktree 清理完成
 
 **clean --all — 批量清理**
 
-先列出所有已合并的 worktree：
+先列出所有已合并的 worktree（复用 Step 2b 的三重判断）：
 
 ```bash
-for wt in $(git worktree list --porcelain | grep "^worktree" | grep ".worktrees" | awk '{print $2}'); do
+for wt in $(git worktree list --porcelain | grep "^worktree" | grep ".worktrees" | sed 's/^worktree //'); do
   branch=$(git -C "$wt" branch --show-current 2>/dev/null)
-  merged=$(git branch --merged main | grep "$branch")
-  if [ -n "$merged" ]; then echo "$wt ($branch)"; fi
+  [ -z "$branch" ] && continue
+  # 方式 1：标准合并
+  if git branch --merged "origin/$MAIN" 2>/dev/null | grep -qw "$branch"; then
+    echo "$wt ($branch) [已合并]"
+  # 方式 2：squash/rebase 疑似合并
+  elif [ "$(git cherry "origin/$MAIN" "$branch" 2>/dev/null | grep -c '^+')" = "0" ]; then
+    echo "$wt ($branch) [疑似 squash 合并，需确认]"
+  fi
 done
 ```
 
-输出预览并等待二次确认：
+输出预览并等待二次确认，**区分「确定已合并」和「疑似合并」**：
 
 ```
-以下 worktree 已合并到 main，将被清理：
+以下 worktree 将被清理：
 
+确定已合并：
   - .worktrees/order-refactor/（feat/order-refactor）
+
+疑似 squash 合并（请核对后再删）：
   - .worktrees/hotfix-login/（fix/hotfix-login）
 
-确认清理全部？（输入 yes 确认）：
+确认清理全部？（输入 yes 确认，或指定只清理"确定已合并"的）：
 ```
+
+> 当前所在 worktree 会自动从批量清理列表中排除（无法删除自己所在的工作区）。
 
 ## 失败处理规则
 

@@ -39,19 +39,23 @@
 | 是否有不可逆操作 | 否 | 偶有 | 是 |
 | 是否需要跨团队对齐 | 否 | 偶有 | 是 |
 
-**如何确定等级**：拿到需求后，先运行 `/prd-analyze`，AI 根据分析结果自动建议等级并说明理由，你确认后进入对应流程。
+**如何确定等级**：拿到需求后运行 `/req`（统一入口）或 `/prd-analyze`，AI 根据同一套信号表（高风险数、涉及服务数、核心需求条目、数据迁移、不可逆操作、新增实体数）自动推断等级并说明理由，你确认后进入对应流程。`/req` 与 `/prd-analyze` 共用同一判定逻辑，不会给出矛盾结论。
 
 ---
 
 ## 二、三种流程变体
 
+> 统一入口是 `/req`：它读需求 → 判等级 → 输出对应路线图 → 逐步引导。下面三张图就是 `/req` 为每个等级生成的路线图。也可以不走 `/req`，手动逐个调用各 skill。
+
 ### 简单需求流程
 
 ```
-/prd-analyze --focus=risk    ← 快速扫有无技术风险（5分钟）
+/req <需求>                  ← 判定为简单，输出 3 步路线图
+      │
+风险快扫（/prd-analyze --focus=risk）← 快速扫有无技术风险
       │
       ▼（若有风险升级为中等需求）
-直接编码
+直接编码（主分支即可，可不建 worktree）
       │
 /worklog                     ← 追加一条记录
 ```
@@ -63,7 +67,11 @@
 ### 中等需求流程（默认路径）
 
 ```
-/prd-analyze               ← 完整解读：摘要 + 风险 + 任务拆解 + 接口建议
+/req <需求>                ← 判定为中等，输出 5 步路线图
+      │
+/prd-analyze               ← 完整解读：摘要 + 风险 + 任务拆解 + 接口建议 + 等级确认
+      │
+/req-worktree create       ← 创建 feat/<req-id> 独立分支和 worktree
       │
 /codebase-onboarding       ← 若涉及不熟悉的模块（可选，建议执行）
       │
@@ -72,38 +80,37 @@
       ▼
 编码实施（按模块推进，记录决策偏差）
       │
-提 MR 前自检               ← 对照 PRD 边界条件、安全项、commit 规范
+/req-review                ← 提 MR 前自检：拉 diff + 风险识别 + MR 自检清单
       │
-/worklog                   ← 日终记录
+/req-done                  ← 上线后：验证合并 + 生成 retro + 清理 worktree + worklog
 ```
 
-**特征**：全量流程，关键节点需要人工确认。方案是质量门禁，通过后才编码。
+**特征**：全量流程，关键节点需要人工确认。方案是质量门禁，通过后才编码。worktree 隔离开发，收尾自动归档。
 
 ---
 
 ### 复杂需求流程
 
 ```
+/req <需求>                ← 判定为复杂，输出 6 步路线图
+      │
 /codebase-onboarding       ← 必须执行，建立涉及服务的架构底座
       │
-/prd-analyze               ← 完整解读 + 风险识别
+/prd-analyze               ← 完整解读 + 风险识别 + PRD 边界确认（AI 整理问题清单，和 PM 对齐）
       │
-PRD 边界确认               ← 和 PM 对齐模糊点（AI 自动整理问题清单）
+/req-worktree create       ← 创建独立分支和 worktree
       │
-/tech-doc --depth=full     ← 完整方案 + 多方案对比 + 不可逆操作标注
-      │
-方案评审                   ← 与 TL/PM 对齐（质量门禁 #1）
-      │
+/tech-doc --depth=full     ← 完整方案 + 多方案对比 + 不可逆操作标注 + 影响面分析
+      │                       方案评审通过后才编码（质量门禁 #1）
+      ▼
 分模块编码（各模块相对独立时并行推进）
       │
-各模块集成验证
+/req-review                ← 集成验证 + 逐项风险确认 + MR 自检清单
       │
-测试清单自检               ← 对照边界条件和异常场景逐项确认
-      │
-/worklog                   ← 每日记录，上线后补充上线时间和状态
+/req-done                  ← 上线后：验证合并 + retro + 清理 worktree + worklog
 ```
 
-**特征**：全量流程 + 架构扫描前置 + 多重质量门禁 + 阶段性验证。
+**特征**：全量流程 + 架构扫描前置 + 多重质量门禁 + 阶段性验证 + worktree 隔离 + retro 沉淀。
 
 ---
 
@@ -202,6 +209,25 @@ PRD 边界确认               ← 和 PM 对齐模糊点（AI 自动整理问�
 
 **目标**：按方案逐模块推进，随手记录关键决策，避免事后追溯。
 
+#### 开发环境隔离（中等/复杂需求推荐）
+
+**`/req-worktree`** — 为每个需求创建独立 git worktree，多需求并行时互不干扰。
+
+| 项 | 内容 |
+|----|------|
+| 路径约定 | `$GIT_ROOT/.worktrees/<req-id>/`（建议加入 .gitignore） |
+| 分支命名 | `feat/` / `fix/` / `refactor/` + req-id，从需求性质自动推断 |
+| 子命令 | create / list / status / switch / clean / clean --all |
+| 安全清理 | clean 前做三重合并判断（兼容 squash/rebase）+ 未提交变更检查，均需确认 |
+
+```
+/req-worktree create <req-id>   # 创建独立分支和 worktree
+/req-worktree list              # 列出所有活跃 worktree 及合并状态
+/req-worktree clean <req-id>    # 合并后清理（安全检查后执行）
+```
+
+> worktree 共享同一个 `.git` 目录，创建快、不复制整个仓库。合并检测兼容 squash merge，不会把已上线的分支误判为未合并。
+
 #### 工作方式
 
 ```
@@ -234,7 +260,27 @@ PRD 边界确认               ← 和 PM 对齐模糊点（AI 自动整理问�
 
 **目标**：代码合并前的质量确认，以及上线后的状态跟踪。
 
-#### 自检清单（根据需求等级裁剪）
+#### 能力
+
+**`/req-review`** — 代码评审辅助（提 MR 前自检）
+
+| 项 | 内容 |
+|----|------|
+| 输入 | 无参数（默认当前分支 vs `origin/main`）/ 指定 commit 范围 / `--against=<branch>` / `--prd=<path>` |
+| 工作方式 | fetch → 拉三点 diff → 变更概览 → 多维度风险识别 → 需求覆盖度核查 → MR 自检清单 |
+| 风险分级 | 高（建议修复后再提）/ 中（建议处理）/ 低（可选优化），辅助判断不强制阻断 |
+| 需求覆盖度 | 有 prd-analysis.md 上下文时，对照任务拆解逐项核查；无上下文则跳过 |
+| 可选输出 | MR 描述草稿（需人工核实后使用） |
+
+```
+/req-review                    # 当前分支 vs origin/main，提 MR 前自检
+/req-review --against=develop  # 指定对比基准
+/req-review --prd=./prd.md     # 附带 PRD，做需求覆盖度检查
+```
+
+> `/req-review` 用 `origin/main`（fetch 后）而非本地 `main` 作对比基准，避免本地落后导致 diff 把他人已合并改动误算进来。
+
+#### 自检清单（根据需求等级裁剪，`/req-review` 自动生成）
 
 ```
 代码完成后：
@@ -251,11 +297,11 @@ PRD 边界确认               ← 和 PM 对齐模糊点（AI 自动整理问�
   □ 新增/变更接口已更新 API 文档或注释
 
 上线后：
-  □ 在 worklog 记录上线时间和状态
+  □ 运行 /req-done 记录上线状态并归档（见 Phase 6）
   □ 若有线上异常，记录到 worklog 的「阻塞」区块
 ```
 
-> **借鉴 Zeus**：Zeus 的「质量门禁」分级——复杂需求有 Sonar 扫描和测试方案强制要求，简单需求可跳过。这里用「可选/建议/必须」标注实现同样的分级门禁效果，不依赖平台工具。
+> **借鉴 Zeus**：Zeus 的「质量门禁」分级——复杂需求有 Sonar 扫描和测试方案强制要求，简单需求可跳过。这里用 `/req-review` 的风险分级（高/中/低）+「可选/建议/必须」标注实现同样的分级门禁效果，不依赖平台工具。
 
 ---
 
@@ -287,10 +333,30 @@ PRD 边界确认               ← 和 PM 对齐模糊点（AI 自动整理问�
   → 写入 Obsidian Weekly Notes
 ```
 
+#### 需求收尾归档（每个需求上线后执行一次）
+
+**`/req-done`** — 需求收尾归档，是本工作流的 retro 生成器。
+
+| 项 | 内容 |
+|----|------|
+| 输入 | req-id（裸标识或完整分支名） |
+| 工作方式 | 验证合并（三重判断，兼容 squash/rebase）→ 收集 git 数据 → 生成 retro → 写入 Obsidian → 清理 worktree → 追加 worklog |
+| retro 内容 | 基本信息 + 数据摘要 + 需求背景 + 技术决策 + 踩坑记录 + 改进点 + 关联文档 |
+| 自动生成部分 | 用 `> [自动生成，请确认]` 标注，需人工审阅补充 |
+| 归档位置 | `$OBSIDIAN_VAULT/Projects/<领域>/<req-id>/retro.md` |
+
+```
+/req-done <req-id>              # 标准收尾
+/req-done <req-id> --dry-run    # 预览 retro，不写文件
+/req-done <req-id> --skip-clean # 跳过 worktree 清理
+```
+
+> `/req-done` 的合并验证兼容 squash / rebase merge：不只用 `git branch --merged`（squash 后会误判为未合并），还会用 `git cherry` 和 merge commit 关键字兜底判断。
+
 #### 经验沉淀（按需）
 
 ```
-本次需求中有值得记录的技术决策或踩坑：
+本次需求中有超出 retro 范围、值得沉淀为通用知识的技术点：
   /note → 归档到 Obsidian Resources（技术知识）或 Areas（持续关注的领域）
 
 需要把笔记发布到飞书知识库（与团队共享）：
@@ -300,7 +366,7 @@ PRD 边界确认               ← 和 PM 对齐模糊点（AI 自动整理问�
   /note-review → 扫描 Inbox，建议 PARA 归档位置，找出孤立笔记
 ```
 
-> **借鉴 Zeus**：Zeus 的「需求 retro」（req-done 生成回顾文档）理念——把每次需求的决策和偏差系统化记录。这里通过 `/worklog` 和 `/note` 分别承接「过程记录」和「经验提炼」，粒度更轻，不依赖 TAPD 需求 ID。
+> **借鉴 Zeus**：Zeus 的「需求 retro」（req-done 生成回顾文档）理念——把每次需求的决策和偏差系统化记录。这里由 `/req-done` 直接对应实现（生成 retro + 清理 worktree + 追加 worklog），`/worklog` 承接日常过程记录，`/note` 承接超出单需求范围的经验提炼。区别在于不依赖 TAPD 需求 ID，用 req-id + Obsidian 目录组织。
 
 ---
 
@@ -311,20 +377,23 @@ PRD 边界确认               ← 和 PM 对齐模糊点（AI 自动整理问�
 ```
 步骤                          简单        中等        复杂
 ─────────────────────────────────────────────────────────
+/req 入口判级                  ✅          ✅          ✅
 /prd-analyze                  --risk 快扫  完整分析    完整分析
 /codebase-onboarding          可选         推荐        必须
+/req-worktree create          可选         推荐        必须
 /tech-doc 技术方案             跳过         standard    full
   方案包含：背景+目标           —           ✅          ✅
   方案包含：接口设计            —           ✅          ✅
   方案包含：DB 设计             —           ✅          ✅
   方案包含：多方案对比          —           —           ✅
   方案包含：不可逆操作标注      —           —           ✅
+  方案包含：影响面分析          —           —           ✅
 方案人工确认                   跳过         建议        必须（质量门禁#1）
 编码实施                       串行，快     按模块顺序  分模块并行推进
 测试：核心逻辑单测              可选         建议        必须
 测试：边界条件自查              简单核查     完整清单    完整清单
-提 MR 描述                     简短         完整        完整+评审链接
-/worklog                      追加一条     完整记录    完整记录+上线状态
+/req-review 提 MR 前自检       简短         完整        完整+评审链接
+/req-done 收尾归档 + retro     追加一条     完整 retro  完整 retro+上线状态
 /note 经验沉淀                 可选         可选         建议
 ─────────────────────────────────────────────────────────
 ```
@@ -335,9 +404,13 @@ PRD 边界确认               ← 和 PM 对齐模糊点（AI 自动整理问�
 
 | Skill | 触发 | 阶段 | 说明 |
 |-------|------|------|------|
+| `req` | `/req` | 全流程入口 | 统一入口：判等级 → 输出路线图 → 逐步引导；`--status` 查在途需求总览 |
 | `prd-analyze` | `/prd-analyze` | Phase 1 | PRD 技术解读，自动推断需求等级 |
 | `codebase-onboarding` | `/codebase-onboarding` | Phase 2 | 代码库快速上手，4 阶段扫描 |
 | `tech-doc` | `/tech-doc` | Phase 3 | 技术方案文档，支持 brief/standard/full |
+| `req-worktree` | `/req-worktree` | Phase 4 | git worktree 管理，隔离并行开发 |
+| `req-review` | `/req-review` | Phase 5 | 代码评审辅助，diff 风险识别 + MR 自检清单 |
+| `req-done` | `/req-done` | Phase 6 | 需求收尾归档，生成 retro + 清理 worktree |
 | `worklog` | `/worklog` | Phase 6 | 日终工作记录，三路自动采集 |
 | `standup` | `/standup` | Phase 6 | 站会稿，自动读昨日数据 |
 | `weekly` | `/weekly` | Phase 6 | 周报，三路自动汇总 |
@@ -357,7 +430,9 @@ PRD 边界确认               ← 和 PM 对齐模糊点（AI 自动整理问�
 | Zeus | PRD 质量门禁（先检查 PRD 再编码） | Phase 1 强制执行，中等/复杂需求的方案是质量门禁 |
 | Zeus | 方案自检（Step 6.5）防止方案漏洞 | `/tech-doc` 输出时内置风险检查和边界条件核对 |
 | Zeus | project-scan 建立服务规范底座 | `/codebase-onboarding` 承担同等职责，以 CLAUDE.md 落地 |
-| Zeus | req-done retro 沉淀需求经验 | `/worklog` + `/note` 分别承接过程记录和经验提炼 |
+| Zeus | req-done retro 沉淀需求经验 | `/req-done` 直接对应：验证合并 + 生成 retro + 清理 worktree + 追加 worklog |
+| Zeus | 需求隔离开发（分支/工作区） | `/req-worktree` 用 git worktree 实现多需求并行隔离，合并后一键清理 |
+| Zeus | req-review 提交前质量把关 | `/req-review` 拉 diff 做风险分级 + 需求覆盖度 + MR 自检清单 |
 | 司南 | 工作流可视化，聚合多个数据源到单一面板 | `/standup` / `/worklog` / `/weekly` 聚合多路数据，输出单一文档 |
 | 司南 | HITL（Human-in-the-Loop）决策卡点 | 方案确认、复杂需求的 PRD 边界确认，都是人工卡点 |
 
