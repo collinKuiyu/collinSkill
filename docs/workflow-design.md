@@ -1,318 +1,300 @@
-# 个人研发工作流设计文档
+# 个人研发工作流
 
-> **定位**：基于转转 Zeus（Agent-first 研发引擎）和 Compass（司南）工作流，
-> 结合个人 collinSkill 知识管理体系，构建一套从需求进入到代码归档的完整个人研发工作流。
->
-> **受众**：个人开发者，适用于转转或同类公司研发场景，可随团队迁移。
+> 一套以开发者为中心、从需求进入到经验归档的全生命周期工作流。
+> 设计原则：**通用可迁移**（不绑定任何公司内网工具）、**自动优于手动**（数据采集不依赖人工填写）、**渐进式文档**（开发笔记和可评审文档共存）。
 
 ---
 
-## 一、整体架构
-
-### 1.1 三层组合
+## 一、工作流全貌
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│  Compass / 司南（工作流运行时 · 可视化看板）            │
-│  负责：需求可视化、HITL 确认点、任务流状态跟踪          │
-├─────────────────────────────────────────────────────────┤
-│  Zeus-core（Agent-first 研发引擎）                      │
-│  负责：需求 → 方案 → 代码 → 测试 → 归档 全链路自动化   │
-├─────────────────────────────────────────────────────────┤
-│  collinSkill（个人知识与工作管理）                      │
-│  负责：工作记录、周报、笔记沉淀、文档撰写              │
-└─────────────────────────────────────────────────────────┘
-```
-
-### 1.2 数据流向
-
-```
-飞书需求 / TAPD          → Zeus req-init     → 需求工作区
-需求工作区               → Zeus req-plan     → 技术方案文档
-技术方案 + 代码库        → Zeus req-impl     → Worktree 代码变更
-代码变更                 → Zeus req-test/sonar → 质量验证
-质量通过                 → Zeus req-done     → 合并归档
-────────────────────────────────────────────────────
-全程工作记录             → collinSkill worklog → Obsidian Daily Notes
-周维度汇总               → collinSkill weekly  → 周报（三路来源）
-新项目接手               → collinSkill codebase-onboarding → 架构摘要
-```
-
----
-
-## 二、工作流能力清单
-
-### 2.1 需求理解阶段
-
-| 能力 | 工具/Skill | 说明 |
-|------|------------|------|
-| 初始化需求工作区 | `zeus /req-init` | 从 TAPD/飞书/大神拉取 PRD，创建标准目录结构 |
-| PRD 质量检查 | `zeus /req-prd-check` | 识别 PRD 模糊点，输出待确认问题清单 |
-| PRD 草稿生成 | `zeus /req-prd-draft` | 用一句话或 BRD 驱动 AI 生成结构化 PRD |
-| PRD 内容探索 | `zeus /req-prd-explore` | 深度阅读 PRD，提炼技术关键词和约束 |
-| 飞书需求拉取 | `lark-worklog（自动）` | worklog/standup 自动从飞书日历/任务拉取今日安排 |
-| PRD 技术分析 | `collinSkill /prd-analyze` | 去掉产品话术，输出面向开发的技术摘要 + 风险清单 |
-
-### 2.2 技术方案阶段
-
-| 能力 | 工具/Skill | 说明 |
-|------|------------|------|
-| 生成技术方案 | `zeus /req-plan` | 分析影响范围，生成 `plan.md` + 各服务 `{service}-impl.md` |
-| 轻量方案（小需求） | `zeus /req-plan --light` | 跳过深度 spec 阅读，快速出方案 |
-| 方案文档撰写 | `collinSkill /tech-doc` | 标准模板：背景/对比/接口/数据库/风险/上线计划 |
-| 方案沉淀到笔记 | `collinSkill /note` | 将技术方案归档到 Obsidian Resources 或 Projects |
-| 代码库快速理解 | `collinSkill /codebase-onboarding` | 入职新项目/服务时：4 阶段扫描 → 架构摘要 + CLAUDE.md |
-
-### 2.3 代码实施阶段
-
-| 能力 | 工具/Skill | 说明 |
-|------|------------|------|
-| 初始化 Worktree | `zeus /req-worktree` | 为每个服务创建独立 git worktree，主干代码只读 |
-| 代码实施 | `zeus /req-impl` | 严格按 `{service}-impl.md` 步骤逐步执行，每步标记 ✅ |
-| 代码实施（指定服务） | `zeus /req-impl <service>` | 只实施指定服务，适合多服务需求分批推进 |
-| 提交代码 | `zeus /req-commit` | 生成规范 commit message，暂存到 worktree 分支 |
-| 推送代码 | `zeus /req-push` | 推送 worktree 分支到远端，自动创建 MR |
-| 代码评审 | `zeus /req-review` | 对当前变更做质量自评，输出评审建议 |
-
-### 2.4 测试与质量阶段
-
-| 能力 | 工具/Skill | 说明 |
-|------|------------|------|
-| 测试计划 | `zeus /req-test-plan` | 基于需求和方案，生成测试用例矩阵 |
-| 测试代码生成 | `zeus /req-test-gen` | 生成单元测试 / 接口测试代码 |
-| Sonar 扫描 | `zeus /req-sonar` | 触发 Sonar 静态分析，处理扫描结果 |
-| Bug 修复 | `zeus /req-bug` | 基于 bug 描述，定位根因并修复 |
-| 热修复 | `zeus /req-hotfix` | 线上紧急问题快速修复流程 |
-
-### 2.5 收尾与归档阶段
-
-| 能力 | 工具/Skill | 说明 |
-|------|------------|------|
-| 需求收尾 | `zeus /req-done` | 验证合并状态 → 清理 worktree → 归档需求（需二次确认） |
-| 工作记录归档 | `collinSkill /worklog` | 自动采集 git + 飞书 + 手动，写入 Obsidian Daily Notes |
-| 周报生成 | `collinSkill /weekly` | 三路自动采集（worklog + git log + 飞书），汇总生成周报 |
-| 站会准备 | `collinSkill /standup` | 自动读昨日 worklog + 飞书，生成 30 秒站会稿 |
-| 知识沉淀 | `collinSkill /note` | 将本次需求的技术决策、踩坑经验归档到 Obsidian |
-
-### 2.6 项目扫描与基线建立
-
-| 能力 | 工具/Skill | 说明 |
-|------|------------|------|
-| 单项目扫描 | `zeus /project-scan` | 全自动扫描单个服务，建立 spec 基线（api/model/mq/业务逻辑） |
-| 系统级扫描 | `zeus /system-scan` | 跨服务业务串联，建立系统级调用和数据流视图 |
-| 扫描更新 | `zeus /zeus-batch-scan` | 批量扫描多个服务，增量更新 spec 文档 |
-
----
-
-## 三、标准工作流（完整需求）
-
-适用于：功能迭代、新功能、多服务联动需求。
-
-```
-① 需求进入
-   ├─ 有 TAPD ID        → /req-init <TAPD_ID>
-   ├─ 只有飞书链接       → /req-init（自动从飞书拉取）
-   └─ 无正式需求         → /req-prd-draft → /req-prd-check → /req-init
-
-② 需求理解
-   ├─ /prd-analyze      → 输出技术摘要 + 风险清单（个人视角）
-   └─ /req-prd-check    → 输出待确认问题清单（发给 PM 对齐）
-
-③ 技术方案
-   ├─ /req-plan         → plan.md + {service}-impl.md
-   └─ /tech-doc         → 可选：输出可用于评审的完整方案文档
-
-④ 代码实施
-   ├─ /req-worktree     → 初始化各服务 worktree
-   ├─ /req-impl         → 按步骤实施代码
-   ├─ /req-review       → 代码自评
-   └─ /req-commit       → 规范提交
-
-⑤ 测试与质量
-   ├─ /req-test-plan    → 测试矩阵
-   ├─ /req-test-gen     → 生成测试代码
-   ├─ /req-sonar        → Sonar 扫描
-   └─ /req-bug          → 修复问题
-
-⑥ 上线与归档
-   ├─ /req-push         → 推送 + 创建 MR
-   ├─ /req-done         → 合并确认 + worktree 清理（手动触发 + 二次确认）
-   ├─ /worklog          → 今日工作记录（自动采集三路）
-   └─ /note             → 沉淀技术决策和踩坑经验
+                    ┌─────────────────────────────────┐
+                    │         需求进入                 │
+                    │  飞书 / 需求文档 / 口头描述      │
+                    └────────────┬────────────────────┘
+                                 │
+                    ┌────────────▼────────────────────┐
+                    │      Phase 1  需求理解           │
+                    │  读 PRD → 技术摘要 → 风险清单   │
+                    └────────────┬────────────────────┘
+                                 │
+                    ┌────────────▼────────────────────┐
+                    │      Phase 2  代码理解           │
+                    │  快速定位涉及的模块和调用链      │
+                    └────────────┬────────────────────┘
+                                 │
+                    ┌────────────▼────────────────────┐
+                    │      Phase 3  方案设计           │
+                    │  开发笔记（快）+ 评审文档（重）  │
+                    └────────────┬────────────────────┘
+                                 │
+                    ┌────────────▼────────────────────┐
+                    │      Phase 4  编码实施           │
+                    │  按模块逐步推进，随手记录决策    │
+                    └────────────┬────────────────────┘
+                                 │
+                    ┌────────────▼────────────────────┐
+                    │      Phase 5  验证上线           │
+                    │  测试 → 评审 → 合并 → 部署确认  │
+                    └────────────┬────────────────────┘
+                                 │
+                    ┌────────────▼────────────────────┐
+                    │      Phase 6  归档沉淀           │
+                    │  工作记录 + 经验笔记 + 周报      │
+                    └─────────────────────────────────┘
 ```
 
 ---
 
-## 四、轻量工作流（小需求 / 文案 / 配置变更）
+## 二、各阶段能力详解
 
-适用于：文案修改、开关配置、轻量样式调整、单点 bug 修复。
+### Phase 1 — 需求理解
+
+**目标**：在开始写代码前，对需求形成清晰的技术视角，识别风险和模糊点。
+
+**触发**：拿到 PRD 文档、需求链接、或需求描述后立即执行。
+
+#### 能力
+
+**`/prd-analyze`** — PRD 技术解读
+
+| 项 | 内容 |
+|----|------|
+| 输入 | PRD 文件路径 / URL / 直接粘贴内容 |
+| 输出 | 核心需求摘要（去掉产品话术）、技术风险清单（高/中/低）、开发任务拆解（前端/后端/DB/运维）、接口设计建议 |
+| 侧重 | 识别「PRD 没说清楚」的边界条件和异常场景 |
+| 保存 | 可选保存到 `$OBSIDIAN_VAULT/Projects/<项目名>/prd-analysis.md` |
+
+**`/prd-analyze --focus=risk`** — 只看技术风险
+**`/prd-analyze --focus=api`** — 只看接口设计
+
+---
+
+### Phase 2 — 代码理解
+
+**目标**：在动手之前，精准定位涉及的模块，避免因不了解现有实现导致重复造轮子或引入冲突。
+
+**两个使用场景**（都会自动触发，不需要手动区分）：
+
+- **场景 A：接手新项目** — 全局扫描，建立整体认知，输出架构摘要和 CLAUDE.md
+- **场景 B：每次需求前** — 局部理解，只看涉及的模块和调用链，快速定位改动范围
+
+#### 能力
+
+**`/codebase-onboarding`** — 代码库快速上手
+
+| 项 | 内容 |
+|----|------|
+| 触发时机 | 进入新项目 / 用户说「帮我了解这个项目」 |
+| 工作方式 | 4 阶段：侦察（并行扫描，不读全量文件）→ 架构映射 → 约定检测 → 生成产物 |
+| 输出 | Onboarding 指南（2 分钟可读完）+ Starter CLAUDE.md（≤ 100 行） |
+| 核心原则 | 信任代码胜于 config；不覆盖已有 CLAUDE.md，只做增强 |
+
+**日常需求前的局部理解**（内嵌在 Phase 3 方案设计流程中）
+
+在写方案前，先通过 Grep/Glob 定位：
+- 涉及的服务/模块边界
+- 现有接口和数据模型
+- 相关的配置项和开关
+- 近期对同一模块的改动（`git log -- <path>`）
+
+这部分不是独立 skill，而是方案设计 `/tech-doc` 流程的内置前置步骤。
+
+---
+
+### Phase 3 — 方案设计
+
+**目标**：形成可执行的技术方案。根据需求体量，输出两种产物：
+
+| 需求体量 | 产物类型 | 适用场景 |
+|----------|----------|----------|
+| 小（文案/开关/轻量改动） | 开发笔记 | 只需记录「改哪里、为什么这么改」 |
+| 中大（功能迭代/新模块/多服务联动） | 可评审方案文档 | 需要和 PM/技术 TL 对齐 |
+
+两种产物可以共存：先写开发笔记快速拆解，确认方向后升级成评审文档。
+
+#### 能力
+
+**`/tech-doc`** — 技术方案文档撰写
+
+| 项 | 内容 |
+|----|------|
+| 输入 | 功能名称 / 当前会话中的 `/prd-analyze` 结果 |
+| 深度 | `brief`（背景+方案+风险）/ `standard`（默认，完整模板）/ `full`（含详细方案对比） |
+| 自动生成 | 接口草稿（RESTful）、DB 表结构（含索引/注释）、Mermaid 序列图 |
+| 风险输出 | 引用 `/prd-analyze` 结果或重新分析 |
+| 保存 | `$OBSIDIAN_VAULT/Projects/<项目名>/tech-doc-<feature>.md` |
+
+**`/tech-doc --from-prd`** — 基于当前会话 PRD 分析结果自动生成，无需重新描述
+
+---
+
+### Phase 4 — 编码实施
+
+**目标**：按方案逐模块推进，随手记录关键决策，避免事后追溯。
+
+#### 工作方式
+
+编码过程中，AI 负责代码生成和自检，开发者负责方向确认和业务判断。关键节点：
+
+- **每个模块完成后**：在对话中标记 ✅，记录与方案的偏差（若有）
+- **遇到方案外的情况**：立即记录，纳入当日 worklog
+- **代码提交前**：检查是否符合项目约定（命名/格式/测试覆盖）
+
+#### 能力
+
+本阶段直接使用 AI 对话进行编码，不依赖独立 skill。
+
+**`/worklog`** 在编码结束时自动记录当日工作（见 Phase 6）。
+
+---
+
+### Phase 5 — 验证上线
+
+**目标**：代码合并前的质量确认，以及上线后的状态跟踪。
+
+#### 清单（手动执行，不依赖 skill）
 
 ```
-① 需求进入
-   └─ /req-init + Compass 轻量模式（跳过完整 PRD 审查）
+代码完成后：
+  □ 单元测试覆盖核心逻辑
+  □ 接口测试通过（联调验证）
+  □ 自查 PRD 中的边界条件和异常场景
+  □ 检查安全项：权限控制、输入校验、敏感字段脱敏
 
-② 快速方案
-   └─ /req-plan --light（跳过深度 spec 阅读）
+提 MR 前：
+  □ commit message 规范（Conventional Commits）
+  □ 关联需求/issue 链接
+  □ 描述清楚「改了什么」和「为什么这么改」
 
-③ 直接实施
-   ├─ /req-impl
-   └─ /req-commit
-
-④ 快速归档
-   ├─ /req-push → MR
-   ├─ /req-done
-   └─ /worklog（追加一条记录）
+上线后：
+  □ 在 worklog 记录上线时间和状态
+  □ 若有线上异常，记录到 worklog 的「阻塞」区块
 ```
 
 ---
 
-## 五、新项目接手工作流
+### Phase 6 — 归档沉淀
 
-适用于：入职新公司/团队、接手存量服务、开始参与新项目。
+**目标**：将工作过程转化为可被检索的知识，而不是让它随会话消失。
 
-```
-① 代码库理解
-   └─ /codebase-onboarding  → 架构摘要 + Starter CLAUDE.md
-      （4 阶段：侦察 → 架构映射 → 约定检测 → 产出 onboarding 指南）
+这是整个工作流中**唯一每日必须执行**的阶段，其他阶段按需触发。
 
-② 服务基线建立
-   ├─ /project-scan <repo>  → 建立单服务 spec（api/model/mq/业务逻辑）
-   └─ /system-scan          → 跨服务调用关系和业务串联
-
-③ 知识沉淀
-   ├─ /note                 → 记录架构理解、关键设计决策
-   └─ /tech-doc             → 可选：输出服务说明文档
-```
-
----
-
-## 六、日常工作节奏
-
-### 晨间（每日开始）
+#### 日常节奏
 
 ```
-/standup
+每天开始（可选）：
+  /standup
   → 自动读取昨日 worklog + 飞书昨日日历
-  → 拉取今日飞书日程 + 待办任务
+  → 自动拉取今日飞书日程 + 待办任务
   → 输出 3 句话站会稿
-```
 
-### 日中（开发过程中）
-
-```
-开发过程中：
-  Zeus 负责代码实施全流程（worktree → impl → commit → push）
-  Compass 看板跟踪需求进度和确认点
-
-遇到卡点时：
-  /req-correction   → 方案纠正（偏差修正）
-  /req-bug          → bug 定位与修复
-```
-
-### 日终（收工前）
-
-```
-/worklog
+每天结束（必须）：
+  /worklog
   → 自动采集：git log（今日提交）+ 飞书日历（今日会议）+ 飞书任务（已完成）
-  → 手动补充：会议结论、技术决策、明日计划
+  → 手动补充：方案决策、踩坑记录、明日计划
   → 写入 Obsidian Daily Notes
-```
 
-### 周终（周五）
-
-```
-/weekly
-  → 自动三路采集：Obsidian worklog（5天）+ git log（本周）+ 飞书（本周日历/任务）
-  → 汇总生成周报（开发工作 / 协作 / 文档 / 本周数据）
+每周结束：
+  /weekly
+  → 自动三路采集（Obsidian worklog + git log + 飞书本周数据）
+  → 汇总生成周报（完成工作 / 下周计划 / 阻塞风险 / 本周数据）
   → 写入 Obsidian Weekly Notes
-  → 可选：输出飞书纯文本版本
+```
+
+#### 经验沉淀（按需）
+
+```
+本次需求中有值得记录的技术决策或踩坑：
+  /note → 归档到 Obsidian Resources（技术知识）或 Areas（持续关注的领域）
+
+本次需求的技术方案值得复用：
+  /tech-doc 产物已自动保存到 Projects，无需额外操作
+
+需要把 Inbox 里的散记整理归档：
+  /note-review → 扫描 Inbox，建议 PARA 归档位置，找出孤立笔记
 ```
 
 ---
 
-## 七、工具依赖清单
+## 三、需求类型与流程变体
 
-| 工具 | 安装方式 | 用途 |
-|------|----------|------|
-| **Compass CLI** | `npm install -g @zz-cycle/ai-compass` | 工作流运行时、可视化看板 |
-| **Zeus-core plugin** | `compass plugin install claude` | Claude Code 接入 Zeus 工作流 |
-| **lark-cli（官方）** | 参考 larksuite/cli | 飞书日历/任务/文档 数据拉取 |
-| **Obsidian** | obsidian.md | 个人知识库（worklog / 笔记 / 周报 存储） |
-| **collinSkill** | `./install.sh`（本仓库） | 个人 skill 集：worklog/weekly/standup/note/tech-doc/codebase-onboarding |
+### 完整需求（功能迭代/新功能/多服务联动）
 
-### 环境变量
+```
+/prd-analyze          # 需求理解，输出技术摘要 + 风险
+/codebase-onboarding  # 若涉及不熟悉的服务（可选）
+/tech-doc             # 输出可评审方案文档
+─── 编码实施 ───
+/worklog              # 日终记录
+```
+
+### 小需求（文案/开关/配置/轻量 bug）
+
+```
+/prd-analyze --focus=risk   # 快速扫一眼有无技术风险
+─── 直接编码 ───
+/worklog                     # 追加一条记录
+```
+
+### 新项目接手
+
+```
+/codebase-onboarding   # 全局架构理解 → Onboarding 指南 + CLAUDE.md
+/note                  # 记录初步印象和关键问题
+```
+
+---
+
+## 四、Skill 速查表
+
+| Skill | 触发 | 阶段 | 说明 |
+|-------|------|------|------|
+| `prd-analyze` | `/prd-analyze` | Phase 1 | PRD 技术解读，输出摘要+风险+任务拆解 |
+| `codebase-onboarding` | `/codebase-onboarding` | Phase 2 | 代码库快速上手，4 阶段扫描 |
+| `tech-doc` | `/tech-doc` | Phase 3 | 技术方案文档，支持 brief/standard/full |
+| `worklog` | `/worklog` | Phase 6 | 日终工作记录，三路自动采集 |
+| `standup` | `/standup` | Phase 6 | 站会稿，自动读昨日数据 |
+| `weekly` | `/weekly` | Phase 6 | 周报，三路自动汇总 |
+| `note` | `/note` | Phase 6 | 知识笔记，PARA 分类 |
+| `note-review` | `/note-review` | Phase 6 | 笔记整理，扫描 Inbox |
+
+---
+
+## 五、通用性说明
+
+这套工作流**不依赖任何公司内网工具**。
+
+| 数据来源 | 依赖 | 失败处理 |
+|----------|------|----------|
+| git 提交记录 | 本地 git | 非 git 仓库时静默跳过 |
+| 飞书日历/任务 | lark-cli（官方开源） | 未安装/未登录时静默跳过 |
+| 个人知识库 | Obsidian + 环境变量 | 未配置时只输出内容，不写文件 |
+| PRD 文档 | 文件路径 / URL / 粘贴 | 三种方式任选 |
+
+**换公司时**：
+- 飞书 → 其他协作工具：修改 lark-worklog skill 中的数据拉取命令
+- TAPD → Jira/Linear：不影响，/prd-analyze 只读文档内容
+- 公司代码库：/codebase-onboarding 无依赖，换仓库立即可用
+
+---
+
+## 六、环境准备
 
 ```bash
-# Obsidian vault 路径（collinSkill 全部 skill 依赖）
+# 1. 安装 collinSkill
+git clone https://github.com/collinKuiyu/collinSkill.git ~/collinSkill
+cd ~/collinSkill && ./install.sh
+
+# 2. 配置 Obsidian vault（写入 ~/.zshrc 或 ~/.bashrc）
 export OBSIDIAN_VAULT="$HOME/Documents/ObsidianVault"
 export OBSIDIAN_DAILY="Journal/Daily"
 export OBSIDIAN_WEEKLY="Journal/Weekly"
+
+# 3. 初始化 vault 目录结构
+mkdir -p "$OBSIDIAN_VAULT"/{Projects,Areas,Resources,Archive,Journal/{Daily,Weekly},Inbox}
+
+# 4. 可选：安装 lark-cli（飞书数据来源）
+# 参考 https://github.com/larksuite/cli
+lark-cli auth login
 ```
-
----
-
-## 八、数据存储结构
-
-```
-~/
-├── CompassWork/                     # Compass 工作目录
-│   ├── config.json
-│   ├── tasks/
-│   │   └── {TAPD_ID}-{title}/       # 需求过程文件
-│   └── services.json
-
-├── {team-workspace}/                # Zeus 团队工作区（每团队一个 git 仓库）
-│   ├── code/                        # 源码镜像（只读）
-│   │   ├── {service-a}/
-│   │   └── {service-b}/
-│   ├── requirements/                # 需求工作区
-│   │   └── {TAPD_ID}-{title}/
-│   │       ├── README.md
-│   │       ├── prd.md
-│   │       ├── plan.md
-│   │       ├── {service}-impl.md
-│   │       └── worktrees.yaml
-│   ├── spec/                        # 服务 spec（project-scan 产物）
-│   │   └── domain/{域}/{服务}/
-│   │       ├── service.yaml
-│   │       ├── api-contracts.md
-│   │       ├── data-models.md
-│   │       └── business-notes.md
-│   └── team.yaml                    # 团队配置
-
-└── Documents/ObsidianVault/         # 个人知识库（collinSkill 目标目录）
-    ├── Journal/
-    │   ├── Daily/YYYY-MM-DD.md      # worklog 归档
-    │   └── Weekly/YYYY-WXX.md       # 周报归档
-    ├── Projects/{项目名}/
-    │   ├── prd-analysis.md          # /prd-analyze 产物
-    │   └── tech-doc-*.md            # /tech-doc 产物
-    ├── Resources/技术/               # /note 沉淀的技术笔记
-    └── Inbox/                        # 未整理临时存放
-```
-
----
-
-## 九、能力边界与分工
-
-| 维度 | Zeus | Compass | collinSkill |
-|------|------|---------|-------------|
-| 需求驱动 | ✅ TAPD/大神/飞书 自动拉取 | ✅ 可视化看板展示 | ❌ |
-| 代码实施 | ✅ 全自动，worktree 隔离 | ✅ 流程监控 | ❌ |
-| 测试生成 | ✅ 自动生成单测/接口测试 | ❌ | ❌ |
-| 工作记录 | ❌ | ❌ | ✅ 三路自动采集 |
-| 周报生成 | ❌ | ❌ | ✅ worklog+git+飞书 |
-| 站会稿 | ❌ | ❌ | ✅ 自动汇总 |
-| 知识笔记 | ❌ | ❌ | ✅ PARA 方法 |
-| 技术文档 | 方案文档（prd/plan/impl） | ❌ | ✅ 可评审的技术方案 |
-| 新项目上手 | ✅ project-scan（服务视角） | ❌ | ✅ codebase-onboarding（开发者视角） |
-| 公司外通用性 | ❌ 转转内网依赖 | ❌ 转转内网依赖 | ✅ 完全通用 |
-
----
-
-## 十、待完善事项
-
-- [ ] **Compass × collinSkill 联动**：Compass 任务完成后自动触发 `/worklog` 记录（通过 hook 或脚本实现）
-- [ ] **Zeus req-done 后自动触发 /note**：将本次需求的技术决策自动归档到 Obsidian
-- [ ] **跨公司迁移方案**：collinSkill 部分完全通用，Zeus/Compass 在新公司需要替换为等价工具后重新映射
-- [ ] **lark-worklog 数据源对接**：确认 lark-cli 在当前账号下的权限和可拉取的数据范围
