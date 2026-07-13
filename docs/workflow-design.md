@@ -77,10 +77,12 @@
       │
 /tech-doc                  ← 完整技术方案：背景 + 方案 + 接口设计 + DB + 序列图 + 风险
       │                       方案确认后才开始编码（质量门禁 #1）
+      │
+/req-test                  ← 基于方案设计测试方案（方案先行，测试点锚定方案的风险/接口/边界）
       ▼
 编码实施（按模块推进，记录决策偏差）
       │
-/req-review                ← 提 MR 前自检：拉 diff + 风险识别 + MR 自检清单
+/req-review                ← 提 MR 前自检：拉 diff + 多 Agent 分维度 CR + MR 自检清单
       │
 /req-done                  ← 上线后：验证合并 + 生成 retro + 清理 worktree + worklog
 ```
@@ -94,18 +96,20 @@
 ```
 /req <需求>                ← 判定为复杂，输出 6 步路线图
       │
-/codebase-onboarding       ← 必须执行，建立涉及服务的架构底座
+/codebase-onboarding       ← 必须执行，多 Agent 并行侦察，建立涉及服务的架构底座
       │
-/prd-analyze               ← 完整解读 + 风险识别 + PRD 边界确认（AI 整理问题清单，和 PM 对齐）
+/prd-analyze               ← 完整解读 + 多 Agent 分维度风险评审 + PRD 边界确认（和 PM 对齐）
       │
 /req-worktree create       ← 创建独立分支和 worktree
       │
-/tech-doc --depth=full     ← 完整方案 + 多方案对比 + 不可逆操作标注 + 影响面分析
+/tech-doc --depth=full --brainstorm  ← 头脑风暴发散 + 完整方案 + 多方案对比 + 不可逆操作标注
       │                       方案评审通过后才编码（质量门禁 #1）
+      │
+/req-test --scaffold       ← 测试方案 + 端到端可执行骨架（覆盖方案序列图全链路）
       ▼
 分模块编码（各模块相对独立时并行推进）
       │
-/req-review                ← 集成验证 + 逐项风险确认 + MR 自检清单
+/req-review --multi-agent  ← 4 维度多 Agent CR：产品诉求 + 上线隐患 + 架构设计 + 安全质量
       │
 /req-done                  ← 上线后：验证合并 + retro + 清理 worktree + worklog
 ```
@@ -262,23 +266,44 @@
 
 #### 能力
 
-**`/req-review`** — 代码评审辅助（提 MR 前自检）
+**`/req-test`** — 测试方案设计（方案先行）
 
 | 项 | 内容 |
 |----|------|
-| 输入 | 无参数（默认当前分支 vs `origin/main`）/ 指定 commit 范围 / `--against=<branch>` / `--prd=<path>` |
-| 工作方式 | fetch → 拉三点 diff → 变更概览 → 多维度风险识别 → 需求覆盖度核查 → MR 自检清单 |
+| 输入 | 当前会话的 tech-doc / prd-analyze 结果 / `--from-doc=<path>` |
+| 核心原则 | **方案先行**：测试点全部反向锚定技术方案里已识别的风险/接口/边界，不凭空扩展测试面 |
+| 产物 | 测试点清单（每点锚定方案位置）+ 可选端到端可执行骨架 + 自运行报告 |
+| 骨架设计 | 业务流转编排完整可运行；「调接口/改库/清理」等环境适配层留 `[待补全]`，跨公司迁移只改这一层 |
+| 适用等级 | 简单跳过；中等出清单；复杂出清单 + 端到端骨架 |
+
+```
+/req-test                      # 基于会话方案设计测试点清单
+/req-test --scaffold           # 生成端到端可执行测试骨架
+/req-test --run                # 执行骨架并生成 test-report.md
+```
+
+> `/req-test` 不驱动设计、不强制先写测试——它在 `/tech-doc` 之后运行，是技术方案的下游产物。找不到方案会终止，因为没有方案就没有测试点的来源。
+
+---
+
+**`/req-review`** — 代码评审辅助（提 MR 前多 Agent CR）
+
+| 项 | 内容 |
+|----|------|
+| 输入 | 无参数（默认当前分支 vs `origin/main`）/ 指定 commit 范围 / `--against=<branch>` / `--prd=<path>` / `--multi-agent` |
+| 工作方式 | fetch → 拉三点 diff → 变更概览 → 多 Agent 分维度 CR → 汇总风险 → 需求覆盖度核查 → MR 自检清单 |
+| 多 Agent CR | 4 个独立 reviewer 并行：①产品诉求满足度 ②上线隐患 ③架构与设计合理性 ④安全与代码质量 |
 | 风险分级 | 高（建议修复后再提）/ 中（建议处理）/ 低（可选优化），辅助判断不强制阻断 |
 | 需求覆盖度 | 有 prd-analysis.md 上下文时，对照任务拆解逐项核查；无上下文则跳过 |
 | 可选输出 | MR 描述草稿（需人工核实后使用） |
 
 ```
-/req-review                    # 当前分支 vs origin/main，提 MR 前自检
-/req-review --against=develop  # 指定对比基准
+/req-review                    # 当前分支 vs origin/main，diff 大/复杂时自动派多 Agent
+/req-review --multi-agent      # 强制 4 维度多 Agent 并行 CR
 /req-review --prd=./prd.md     # 附带 PRD，做需求覆盖度检查
 ```
 
-> `/req-review` 用 `origin/main`（fetch 后）而非本地 `main` 作对比基准，避免本地落后导致 diff 把他人已合并改动误算进来。
+> `/req-review` 用 `origin/main`（fetch 后）而非本地 `main` 作对比基准，避免本地落后导致 diff 把他人已合并改动误算进来。多 Agent CR 各 reviewer **独立评审**，避免自我确认；小改动主会话单审更快。
 
 #### 自检清单（根据需求等级裁剪，`/req-review` 自动生成）
 
@@ -378,9 +403,10 @@
 步骤                          简单        中等        复杂
 ─────────────────────────────────────────────────────────
 /req 入口判级                  ✅          ✅          ✅
-/prd-analyze                  --risk 快扫  完整分析    完整分析
-/codebase-onboarding          可选         推荐        必须
+/prd-analyze                  --risk 快扫  完整分析    完整+多Agent评审
+/codebase-onboarding          可选         推荐        必须（多Agent侦察）
 /req-worktree create          可选         推荐        必须
+/tech-doc 头脑风暴(--brainstorm) 跳过        可选        建议
 /tech-doc 技术方案             跳过         standard    full
   方案包含：背景+目标           —           ✅          ✅
   方案包含：接口设计            —           ✅          ✅
@@ -389,10 +415,9 @@
   方案包含：不可逆操作标注      —           —           ✅
   方案包含：影响面分析          —           —           ✅
 方案人工确认                   跳过         建议        必须（质量门禁#1）
+/req-test 测试方案             跳过         清单        清单+端到端骨架
 编码实施                       串行，快     按模块顺序  分模块并行推进
-测试：核心逻辑单测              可选         建议        必须
-测试：边界条件自查              简单核查     完整清单    完整清单
-/req-review 提 MR 前自检       简短         完整        完整+评审链接
+/req-review 提 MR 前自检       简短(单Agent) 完整        完整+多Agent CR
 /req-done 收尾归档 + retro     追加一条     完整 retro  完整 retro+上线状态
 /note 经验沉淀                 可选         可选         建议
 ─────────────────────────────────────────────────────────
@@ -409,7 +434,8 @@
 | `codebase-onboarding` | `/codebase-onboarding` | Phase 2 | 代码库快速上手，4 阶段扫描 |
 | `tech-doc` | `/tech-doc` | Phase 3 | 技术方案文档，支持 brief/standard/full |
 | `req-worktree` | `/req-worktree` | Phase 4 | git worktree 管理，隔离并行开发 |
-| `req-review` | `/req-review` | Phase 5 | 代码评审辅助，diff 风险识别 + MR 自检清单 |
+| `req-test` | `/req-test` | Phase 5 | 测试方案设计（方案先行）+ 可执行骨架 + 自运行报告 |
+| `req-review` | `/req-review` | Phase 5 | 代码评审辅助，多 Agent 分维度 CR + MR 自检清单 |
 | `req-done` | `/req-done` | Phase 6 | 需求收尾归档，生成 retro + 清理 worktree |
 | `worklog` | `/worklog` | Phase 6 | 日终工作记录，三路自动采集 |
 | `standup` | `/standup` | Phase 6 | 站会稿，自动读昨日数据 |
@@ -435,6 +461,9 @@
 | Zeus | req-review 提交前质量把关 | `/req-review` 拉 diff 做风险分级 + 需求覆盖度 + MR 自检清单 |
 | 司南 | 工作流可视化，聚合多个数据源到单一面板 | `/standup` / `/worklog` / `/weekly` 聚合多路数据，输出单一文档 |
 | 司南 | HITL（Human-in-the-Loop）决策卡点 | 方案确认、复杂需求的 PRD 边界确认，都是人工卡点 |
+| Superpowers | 头脑风暴门禁（编码前强制发散） | `/tech-doc --brainstorm`：方案设计前先发散，一次一问，给 2-3 个候选方案再收敛。默认关闭，复杂/心里没底时开 |
+| Superpowers | TDD（测试驱动） | **改造为「方案先行」**：`/req-test` 不驱动设计、不强制先写 bad case，而是在方案定稿后针对方案的风险/接口/边界设计测试点，避免过度侧重测试而忽略方案本身 |
+| Superpowers | subagent 并行 | **只用于研究/评审，不用于编码**：`/codebase-onboarding` 多 Agent 并行侦察、`/prd-analyze` 多 Agent 分维度评审、`/req-review` 4 维度独立 CR；行编码仍串行 |
 
 ### 刻意不引入的 Zeus 能力
 
@@ -443,7 +472,7 @@
 | team.yaml 团队配置 + 多团队 workspace | 个人工作流不需要团队隔离，换公司直接用新仓库 |
 | TAPD MCP 自动拉取需求 | 公司内网工具，不可迁移；改用手动传入 PRD |
 | spec/ 持久化服务规范库 | 维护成本高；用 CLAUDE.md 按需生成替代 |
-| subagent 并行编码（req-impl-v2） | 个人项目改动规模有限，串行足够 |
+| subagent 并行**编码**（req-impl-v2） | 个人项目改动规模有限，串行足够；并行拼接的接口契约风险大于收益。注意：subagent 用于**研究/评审**（onboarding 侦察、PRD 评审、CR）是引入的，只有行编码不并行 |
 | Sonar 扫描集成 | 公司平台依赖，不可迁移 |
 | zeus-release / plugin marketplace | 团队协作能力，个人工作流不需要 |
 
@@ -486,3 +515,86 @@ mkdir -p "$OBSIDIAN_VAULT"/{Projects,Areas,Resources,Archive,Journal/{Daily,Week
 # 参考 https://github.com/larksuite/cli
 lark-cli auth login
 ```
+
+---
+
+## 九、全链路实操走查（照着敲一遍）
+
+> 以一个中等需求「用户头像上传」为例，串起从需求进入到归档的每一步。你不需要记命令，`/req` 每步都会把下一条完整命令喂给你；下面是把整条链路摊开看的样子。
+
+### 中等需求：一条命令启动，逐步引导
+
+```
+你：/req 用户头像上传，支持 jpg/png，替换旧头像
+
+AI：判定为【中等】需求（涉及 2 服务 / 无不可逆操作），确认？
+    → 回车确认，AI 生成 req-id: user-avatar-upload，输出 6 步路线图，
+      并立即执行 Step 1（/prd-analyze）
+
+Step 1  /prd-analyze
+    → 输出：核心需求 + 风险清单 + 等级确认 + 任务拆解 + 接口建议
+    → 产物：Projects/用户中心/user-avatar-upload/prd-analysis.md
+    → next-step 提示：直接复制 /req-worktree create user-avatar-upload
+
+Step 2  /req-worktree create user-avatar-upload
+    → 创建 feat/user-avatar-upload 分支 + .worktrees/user-avatar-upload/
+    → next-step 提示：/tech-doc --from-prd
+
+Step 3  /tech-doc --from-prd
+    → 基于 prd-analysis 生成方案：背景+方案+接口+DB+序列图+风险
+    → Step 5.5 方案自检 → Step 5.6 无（standard 深度）
+    → 方案确认后才编码（质量门禁 #1）
+    → next-step 提示：/req-test
+
+Step 4  /req-test
+    → 从方案抽取测试锚点（风险/接口/边界），输出测试点清单
+    → 产物：test-plan.md（测试点全部锚定方案位置）
+    → next-step 提示：进 worktree 编码，完成后 /req-review
+
+Step 5  编码实施 → /req-review
+    → diff > 200 行或复杂时自动派 4 维度多 Agent CR
+    → 输出分级风险清单 + 需求覆盖度 + MR 自检清单
+    → 修复高优先级风险后重跑确认，再提 MR
+
+Step 6  /req-done user-avatar-upload
+    → 验证合并（三重判断）→ 收集数据 → 生成 retro → 清理 worktree → 追加 worklog
+    → 产物：Projects/用户中心/user-avatar-upload/retro.md
+```
+
+### 复杂需求：多出的环节
+
+复杂需求在上面基础上，前置 `/codebase-onboarding`（多 Agent 侦察），方案阶段加 `--brainstorm` 和 `--depth=full`，测试出端到端骨架，CR 强制多 Agent：
+
+```
+/req <复杂需求>
+  → /codebase-onboarding            多 Agent 并行侦察，建架构底座
+  → /prd-analyze                    多 Agent 分维度评审 + PRD 边界和 PM 对齐
+  → /req-worktree create <req-id>
+  → /tech-doc --depth=full --brainstorm   先发散 2-3 方案再收敛，出完整方案
+  → /req-test --scaffold            端到端可执行骨架（补全环境适配层后 --run）
+  → 分模块编码 → /req-review --multi-agent   4 维度独立 CR
+  → /req-done <req-id>
+```
+
+### 简单需求：三步收工
+
+```
+/req <简单需求>
+  → 风险快扫（等同 /prd-analyze --focus=risk），无风险则
+  → 直接在主分支编码（可不建 worktree）
+  → /worklog 追加一条
+```
+
+### 可选能力「什么时候开」速查
+
+> 这几个参数默认不开，记不住也没关系——`/req` 会在对应等级自动带上。手动使用时参照下表：
+
+| 能力 | 命令 | 什么时候开 |
+|------|------|----------|
+| 头脑风暴 | `/tech-doc --brainstorm` | 一个需求有多种做法、心里没底时。默认关，复杂需求 `/req` 自动带 |
+| 端到端测试骨架 | `/req-test --scaffold` | 需求有完整业务流转、想自运行验证时。复杂需求推荐 |
+| 执行测试 | `/req-test --run` | 骨架的 `[待补全]` 环境适配层补全后 |
+| 多 Agent CR | `/req-review --multi-agent` | diff 大 / 跨多模块 / 想深审时。>200 行自动触发 |
+| 强制单 Agent | `/req-review --single` | 小改动想跳过多 Agent、主会话快审时 |
+| 在途需求总览 | `/req --status` | 多需求并行，想一眼看清每个走到哪一步时（只读，不改文件） |
+

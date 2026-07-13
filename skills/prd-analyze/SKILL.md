@@ -42,7 +42,16 @@ argument-hint: "[prd-path 或内容描述]  例如: /prd-analyze ./prd.md, /prd-
 
 ### Step 3 — 技术风险识别
 
-参考 `references/prd-checklist.md` 逐项检查，输出风险清单：
+参考 `references/prd-checklist.md` 逐项检查，输出风险清单。
+
+> **复杂需求可派多 agent 并行评审**：当 PRD 篇幅长、涉及多个服务/模块时，单视角容易漏。可一条消息内并发派 2-3 个 subagent，各自从一个维度审 PRD，再由主会话汇总去重：
+> - Agent A（数据一致性视角）：跨服务事务、数据迁移、并发/幂等
+> - Agent B（接口契约视角）：接口边界、向后兼容、异常返回、依赖方影响
+> - Agent C（业务完整性视角）：状态机遗漏分支、边界条件、PRD 没说清的异常场景
+>
+> 每个 agent 只返回结论清单，主会话合并为下方统一风险表。中等/简单需求主会话直接分析即可，不必派 agent。
+
+输出风险清单：
 
 ```markdown
 ## 技术风险

@@ -18,7 +18,8 @@
 | `note-publish` | `/note-publish` | 将 Obsidian 笔记推送到飞书知识库（支持单篇/批量/tag 过滤） |
 | `req` | `/req` | 研发需求统一入口：推断等级 → 输出路线图 → 逐步引导完成开发全流程 |
 | `req-worktree` | `/req-worktree` | git worktree 管理：create/list/status/switch/clean |
-| `req-review` | `/req-review` | 代码评审辅助：拉 diff → 识别风险 → MR 自检清单 |
+| `req-test` | `/req-test` | 针对技术方案设计测试方案（方案先行）+ 生成可执行测试骨架 + 自运行报告 |
+| `req-review` | `/req-review` | 代码评审辅助：拉 diff → 多 Agent 分维度 CR → MR 自检清单 |
 | `req-done` | `/req-done` | 需求收尾归档：验证合并 → 生成 retro → 清理 worktree → 记录 worklog |
 
 ## 推荐配合使用（不内置，单独安装）
@@ -73,7 +74,8 @@ collinSkill/
     ├── standup/                # 站会稿（自动读取昨日数据）
     ├── req/                    # 研发需求统一入口（等级推断 + 流程路由）
     ├── req-worktree/           # git worktree 管理（隔离开发环境）
-    ├── req-review/             # 代码评审辅助（diff 风险识别 + MR 清单）
+    ├── req-test/               # 测试方案设计（方案先行）+ 可执行骨架
+    ├── req-review/             # 代码评审辅助（多 Agent 分维度 CR + MR 清单）
     └── req-done/               # 需求收尾归档（retro + worktree 清理）
 ```
 

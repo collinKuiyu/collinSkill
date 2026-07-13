@@ -183,13 +183,14 @@ ls "$OBSIDIAN_VAULT/Projects/"*/*/ 2>/dev/null
 **中等需求（2–5 天）：**
 
 ```
-进度：0/5
+进度：0/6
 
-  Step 1/5  /prd-analyze         — 完整技术解读（正在执行）
-  Step 2/5  /req-worktree create  — 创建独立开发分支
-  Step 3/5  /tech-doc             — 技术方案（方案通过后开始编码）
-  Step 4/5  编码实施
-  Step 5/5  /req-done             — 验证收尾归档
+  Step 1/6  /prd-analyze                      — 完整技术解读（正在执行）
+  Step 2/6  /req-worktree create <req-id>       — 创建独立开发分支
+  Step 3/6  /tech-doc --from-prd               — 技术方案（方案通过后开始编码）
+  Step 4/6  /req-test                          — 基于方案设计测试方案
+  Step 5/6  编码实施 → /req-review              — 编码 + 提 MR 前自检
+  Step 6/6  /req-done <req-id>                  — 验证收尾归档
 ```
 
 立即运行完整 `/prd-analyze`，结束后输出 next-steps。
@@ -199,42 +200,53 @@ ls "$OBSIDIAN_VAULT/Projects/"*/*/ 2>/dev/null
 **复杂需求（1 周以上）：**
 
 ```
-进度：0/6
+进度：0/7
 
-  Step 1/6  /codebase-onboarding  — 代码库架构摸底（正在执行）
-  Step 2/6  /prd-analyze          — 完整分析 + PRD 边界确认
-  Step 3/6  /req-worktree create   — 创建独立开发分支
-  Step 4/6  /tech-doc --depth=full — 完整方案（方案评审通过后编码）
-  Step 5/6  编码实施（分模块推进）
-  Step 6/6  /req-done              — 验证收尾归档
+  Step 1/7  /codebase-onboarding             — 代码库架构摸底，多 Agent 并行侦察（正在执行）
+  Step 2/7  /prd-analyze                      — 完整分析（多 Agent 评审）+ PRD 边界确认
+  Step 3/7  /req-worktree create <req-id>       — 创建独立开发分支
+  Step 4/7  /tech-doc --depth=full --brainstorm — 头脑风暴发散 + 完整方案（评审通过后编码）
+  Step 5/7  /req-test --scaffold              — 测试方案 + 端到端可执行骨架
+  Step 6/7  编码实施（分模块）→ /req-review --multi-agent  — 4 维度多 Agent CR
+  Step 7/7  /req-done <req-id>                  — 验证收尾归档
 ```
 
 立即运行 `/codebase-onboarding`，结束后输出 next-steps。
 
 ### Step 5 — Next-steps 三段式
 
-每个步骤完成后，输出固定格式的进度提示：
+每个步骤完成后，输出固定格式的进度提示。
+
+> **核心要求（用户大概率记不住命令）**：每一步的「下一步」必须给出**可直接复制粘贴的完整命令**，连参数（如 `--from-prd` / `--depth=full` / `--multi-agent` / `<req-id>` 实际值）都填好，并在命令下方用一句话说明它会做什么。绝不能只写 skill 名让用户自己回忆参数。
 
 ```
 ─────────────────────────────────
-进度：Step 2/5 完成
+进度：Step 1/6 完成
 
 已完成：PRD 技术解读
   需求等级确认：中等
   关键风险：3 项（并发控制、幂等性、缓存一致性）
   产物：$OBSIDIAN_VAULT/Projects/用户中心/user-avatar-upload/prd-analysis.md
 
-下一步（主路径）：
+下一步（主路径）——直接复制运行：
   /req-worktree create user-avatar-upload
   → 在当前 git 仓库创建 feat/user-avatar-upload 分支和 worktree
 
+之后依次会引导你：
+  /tech-doc --from-prd          → 基于本次分析写技术方案
+  /req-test                     → 基于方案设计测试方案
+  /req-review                   → 提 MR 前多维度自检
+  /req-done user-avatar-upload  → 上线后收尾归档
+
 分支路径（可选）：
-  若暂不需要 worktree，直接运行：/tech-doc --from-prd
-  若需要先对齐 PRD，补充：/prd-analyze --focus=api
+  暂不需要 worktree？直接 /tech-doc --from-prd 在主分支写方案
+  需要先对齐 PRD 接口？补充 /prd-analyze --focus=api
 
 迷路了？：/req --level=medium 重新查看完整路线图
 ─────────────────────────────────
 ```
+
+**每步都要照此格式**：主路径给出下一条完整命令 + 一句话解释，并附上「之后依次会引导你」的剩余命令预览，让用户始终看得到全貌、不必记忆参数。
 
 ### Step 6 — 断点续接
 
@@ -245,7 +257,7 @@ ls "$OBSIDIAN_VAULT/Projects/"*/*/ 2>/dev/null
   ✅ /prd-analyze（需求等级：中等，产物已保存）
   ✅ /req-worktree create user-avatar-upload
 
-从 Step 3/5 继续（/tech-doc）？还是从头开始？
+从 Step 3/6 继续（/tech-doc --from-prd）？还是从头开始？
 ```
 
 ## 失败处理规则
