@@ -8,14 +8,18 @@
 |-------|------|------|
 | `note` | `/note` | Obsidian 笔记创建与整理（PARA 方法） |
 | `note-review` | `/note-review` | 周期性笔记扫描与归档建议 |
-| `prd-analyze` | `/prd-analyze` | PRD 解读，输出面向开发的技术摘要 |
-| `tech-doc` | `/tech-doc` | 技术方案文档撰写 |
+| `prd-analyze` | `/prd-analyze` | PRD 解读，输出面向开发的技术摘要 + 需求等级推断 |
+| `tech-doc` | `/tech-doc` | 技术方案文档撰写（支持 brief / standard / full 深度） |
 | `codebase-onboarding` | `/codebase-onboarding` | 分析陌生代码库，生成架构指南 + CLAUDE.md |
 | `worklog` | `/worklog` | 每日工作记录（自动采集 git + 飞书 + 手动） |
 | `lark-worklog` | `/lark-worklog` | 从飞书日历/任务拉取工作数据 |
 | `weekly` | `/weekly` | 周报生成（自动三路数据源：worklog + git + 飞书） |
 | `standup` | `/standup` | 站会稿（自动读取昨日 worklog + 飞书日历） |
 | `note-publish` | `/note-publish` | 将 Obsidian 笔记推送到飞书知识库（支持单篇/批量/tag 过滤） |
+| `req` | `/req` | 研发需求统一入口：推断等级 → 输出路线图 → 逐步引导完成开发全流程 |
+| `req-worktree` | `/req-worktree` | git worktree 管理：create/list/status/switch/clean |
+| `req-review` | `/req-review` | 代码评审辅助：拉 diff → 识别风险 → MR 自检清单 |
+| `req-done` | `/req-done` | 需求收尾归档：验证合并 → 生成 retro → 清理 worktree → 记录 worklog |
 
 ## 推荐配合使用（不内置，单独安装）
 
@@ -59,14 +63,18 @@ collinSkill/
 └── skills/
     ├── note/                   # Obsidian 笔记（PARA + frontmatter）
     ├── note-review/            # 周期性笔记整理
-    ├── prd-analyze/            # PRD 技术解读
-    ├── tech-doc/               # 技术方案文档
+    ├── note-publish/           # Obsidian 笔记迁移到飞书知识库
+    ├── prd-analyze/            # PRD 技术解读 + 需求等级推断
+    ├── tech-doc/               # 技术方案文档（brief/standard/full）
     ├── codebase-onboarding/    # 陌生代码库快速上手（基于 ECC）
     ├── worklog/                # 每日工作记录（自动三路采集）
     ├── lark-worklog/           # 飞书数据拉取层
     ├── weekly/                 # 周报生成（自动三路数据源）
     ├── standup/                # 站会稿（自动读取昨日数据）
-    └── note-publish/           # Obsidian 笔记迁移到飞书知识库
+    ├── req/                    # 研发需求统一入口（等级推断 + 流程路由）
+    ├── req-worktree/           # git worktree 管理（隔离开发环境）
+    ├── req-review/             # 代码评审辅助（diff 风险识别 + MR 清单）
+    └── req-done/               # 需求收尾归档（retro + worktree 清理）
 ```
 
 ## 配置

@@ -12,9 +12,10 @@ argument-hint: "[feature-name]  例如: /tech-doc 用户积分体系, /tech-doc 
 ## 使用方式
 
 ```
-/tech-doc <功能名称>       # 新建技术方案
-/tech-doc --from-prd       # 基于当前对话中的 PRD 分析结果生成
-/tech-doc --template only  # 只输出空白模板
+/tech-doc <功能名称>               # 新建技术方案（默认 standard 深度）
+/tech-doc <功能名称> --depth=full  # 完整版：含多方案对比、不可逆操作标注、影响面分析
+/tech-doc --from-prd               # 基于当前对话中的 PRD 分析结果生成
+/tech-doc --template only          # 只输出空白模板
 ```
 
 ## 执行流程
@@ -35,11 +36,19 @@ argument-hint: "[feature-name]  例如: /tech-doc 用户积分体系, /tech-doc 
 |------|----------|----------|
 | `brief` | 小改动 / 快速决策 | 背景、方案、风险 |
 | `standard`（默认）| 普通需求 | 完整模板 |
-| `full` | 大型系统 / 架构变更 | 完整模板 + 详细的方案对比 |
+| `full` | 大型系统 / 架构变更 / 方案分歧 | 完整模板 + 多方案对比 + 不可逆操作标注 + 影响面分析 |
+
+若当前对话中有 `/prd-analyze` 输出的需求等级，自动建议对应深度（不强制）：
+- 简单 → 建议 `brief`
+- 中等 → 建议 `standard`
+- 复杂 → 建议 `full`
 
 ### Step 3 — 填充模板
 
 参考 `references/tech-doc-template.md`，逐节填充内容。
+
+`full` 深度在 `standard` 全部章节基础上，额外增加三节（插入在「方案设计」和「详细设计」之间）：
+详见 `references/tech-doc-full-extra.md`。
 
 对于有多个可选方案的部分（如「方案选型」），主动给出 2-3 个对比选项，分析优劣。
 
