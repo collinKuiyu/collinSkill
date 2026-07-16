@@ -22,6 +22,7 @@
 | `req-review` | `/req-review` | 代码评审辅助：拉 diff → 多 Agent 分维度 CR → MR 自检清单 |
 | `req-done` | `/req-done` | 需求收尾归档：验证合并 → 生成 retro → 清理 worktree → 记录 worklog → 追加 flow-metrics |
 | `flow-retro` | `/flow-retro` | 流程效果复盘：读 flow-metrics 日志算等级判定/风险命中/返工三指标 |
+| `req-board` | `/req-board` | 研发需求全景看板 + 内置 Claude Code agent 工作台（唯一含可执行资产，需 Node.js；对话页额外需 claude CLI） |
 
 ## 推荐配合使用（不内置，单独安装）
 
@@ -78,7 +79,8 @@ collinSkill/
     ├── req-test/               # 测试方案设计（方案先行）+ 可执行骨架
     ├── req-review/             # 代码评审辅助（多 Agent 分维度 CR + MR 清单）
     ├── req-done/               # 需求收尾归档（retro + worktree 清理 + flow-metrics）
-    └── flow-retro/             # 流程效果复盘（读 flow-metrics 算三指标）
+    ├── flow-retro/             # 流程效果复盘（读 flow-metrics 算三指标）
+    └── req-board/              # 需求全景看板 + 内置 agent 工作台（唯一可执行资产，需 Node.js）
 ```
 
 ### Obsidian vault 产物布局

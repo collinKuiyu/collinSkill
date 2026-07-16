@@ -448,6 +448,7 @@
 | `note` | `/note` | Phase 6 | 知识笔记，PARA 分类 |
 | `note-review` | `/note-review` | Phase 6 | 笔记整理，扫描 Inbox |
 | `note-publish` | `/note-publish` | Phase 6 | Obsidian 笔记推送到飞书知识库 |
+| `req-board` | `/req-board` | 元层/可视化 | 研发需求全景看板 + 内置 agent 工作台（唯一含可执行资产，需 Node.js，可选增强） |
 
 ---
 
@@ -464,7 +465,7 @@
 | Zeus | req-done retro 沉淀需求经验 | `/req-done` 直接对应：验证合并 + 生成 retro + 清理 worktree + 追加 worklog |
 | Zeus | 需求隔离开发（分支/工作区） | `/req-worktree` 用 git worktree 实现多需求并行隔离，合并后一键清理 |
 | Zeus | req-review 提交前质量把关 | `/req-review` 拉 diff 做风险分级 + 需求覆盖度 + MR 自检清单 |
-| 司南 | 工作流可视化，聚合多个数据源到单一面板 | `/standup` / `/worklog` / `/weekly` 聚合多路数据，输出单一文档 |
+| 司南 | 工作流可视化，聚合多个数据源到单一面板 | `/standup` / `/worklog` / `/weekly` 聚合多路数据输出单一文档；`/req-board` 更进一步——浏览器全景看板把在途流水/领域库/趋势聚合到单页，并升级为「AI 运行态」闭环：内置 agent 可在选中需求的 worktree 里直接驱动 coding，不再是纯只读文档聚合 |
 | 司南 | HITL（Human-in-the-Loop）决策卡点 | 方案确认、复杂需求的 PRD 边界确认，都是人工卡点 |
 | Superpowers | 头脑风暴门禁（编码前强制发散） | `/tech-doc --brainstorm`：方案设计前先发散，一次一问，给 2-3 个候选方案再收敛。默认关闭，复杂/心里没底时开 |
 | Superpowers | TDD（测试驱动） | **改造为「方案先行」**：`/req-test` 不驱动设计、不强制先写 bad case，而是在方案定稿后针对方案的风险/接口/边界设计测试点，避免过度侧重测试而忽略方案本身 |

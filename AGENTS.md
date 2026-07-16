@@ -22,6 +22,7 @@
 - **`/req-review`** — 用户提 MR 前自检、或需要辅助评审他人 PR 时（自动拉 diff → 多 Agent 分维度 CR → MR 自检清单）
 - **`/req-done`** — 用户说「需求上线了」「收尾归档」时（验证合并 → 生成 retro → 清理 worktree → 记录 worklog → 追加 flow-metrics）
 - **`/flow-retro`** — 用户说「流程复盘」「看看流程效果」时，或积累够 5 个需求后（读 flow-metrics.jsonl 算等级判定/风险命中/返工三指标，判断流程健康度）
+- **`/req-board`** — 用户说「看板」「全景」「在途需求可视化」时（浏览器全景看板 + 内置 agent 工作台；需 Node.js，对话页额外需 claude CLI，是唯一含可执行资产的 skill，属可选增强）
 
 ## 领域知识库（Areas）
 
