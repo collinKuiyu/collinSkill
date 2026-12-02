@@ -8,6 +8,7 @@
 |-------|------|------|
 | `note` | `/note` | Obsidian 笔记创建与整理（PARA 方法） |
 | `note-review` | `/note-review` | 周期性笔记扫描与归档建议 |
+| `speak-human` | “说人话”／“翻译 GPT 语” | 把开发黑话和抽象文档讲成具体行为，保留条件、字段和验证范围 |
 | `prd-analyze` | `/prd-analyze` | PRD 解读，输出技术摘要 + 需求等级推断 + 沉淀需求流水到领域库 |
 | `tech-doc` | `/tech-doc` | 技术方案文档（brief/standard/full）+ 沉淀业务规则/接口到领域库 |
 | `codebase-onboarding` | `/codebase-onboarding` | 分析陌生代码库，生成架构指南 + CLAUDE.md + 沉淀技术栈到领域库 |
@@ -53,7 +54,7 @@ cd ~/collinSkill
 ```bash
 cd ~/collinSkill
 git pull
-# 符号链接已是最新，无需重新执行 install.sh
+# 新增技能后，再执行 ./install.sh 建立链接
 ```
 
 ## 目录结构
@@ -66,6 +67,7 @@ collinSkill/
 └── skills/
     ├── note/                   # Obsidian 笔记（PARA + frontmatter）
     ├── note-review/            # 周期性笔记整理
+    ├── speak-human/            # GPT 语解释、技术文档改写与细节核对
     ├── note-publish/           # Obsidian 笔记迁移到飞书知识库
     ├── prd-analyze/            # PRD 技术解读 + 需求等级推断
     ├── tech-doc/               # 技术方案文档（brief/standard/full）

@@ -1,0 +1,4 @@
+interface:
+  display_name: "说人话"
+  short_description: "把 GPT 语、AI 味和抽象文档翻译成有主体、有过程、有依据的自然中文"
+  default_prompt: "请用 $speak-human 整理下面的内容，讲清实际含义，并保留原文的事实、条件和判断强度。"
